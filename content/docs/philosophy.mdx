@@ -1,53 +1,49 @@
 ---
 title: Philosophy
-description: "The Fission flywheel on Base — fees as engine fuel, not creator cash."
-llmDescription: "Philosophical thesis for pumperp as a Base fork of Fission. Creators forgo direct LP fee cash in exchange for automated perp amplification and deflationary buyback of their token from desk profits. Contrasts vanilla Clanker tokens (no built-in value loop) with the Fission model where protocol takes fee flow and returns upside via burns. Covers one-step Clanker deploy vs Solana two-step Pump.fun+register, USDC fee rails, PUM network effect (5% tithe on every launch), and honest leverage/liquidation tradeoffs."
+description: "Bounded discretion — agents trade inside a machine-enforced charter, not empty promises."
+llmDescription: "Philosophical thesis for pumperp / ClawBase. Token buyers are structurally exit liquidity when LP fees go to the launcher. ClawBase binds fee revenue to the token via a per-token agent with genuine trading discretion inside hard charter clamps (position, leverage, drawdown, untouchable buyback/burn). Trust = clamps + public ledger. Inference: protocol genesis, creator kickstart, self-funded DIEM after first fee claim, open patronage. Contrasts vanilla Clanker (no value loop) and legacy Fission-style desk-only bots."
 ---
 
-Regular Clanker tokens have no built-in value mechanism beyond speculation. **pumperp applies the Fission model on Base**: creator LP fees do not sit in a wallet waiting to be dumped — they enter an autonomous engine whose outputs are **perp desk capital**, **PUM buyback & burn**, **DIEM endowment**, and (optionally) **direct creator USDC** — with the creator's long-term upside coming from **buyback & burn of their own token** when the desk profits.
+Regular Clanker tokens have no built-in value mechanism beyond speculation. **pumperp (ClawBase) makes every launch an agent with a fee-funded treasury**: the creator's intent becomes a **charter** — hard risk clamps, public mandate, amendable only in public — and the agent trades with real discretion inside those clamps. Token funds agent, agent trades, best tokens win.
 
-## Fission inverted for Base
+## The credibility problem
 
-| Fission (Solana) | pumperp (Base) |
-| --- | --- |
-| Pump.fun launch + separate registration | **One-step** Clanker deploy with fee recipients baked in |
-| SOL creator fees | **USDC** LP fees (Clanker v4 USDC pool) |
-| Jupiter Perps | **Avantis** perps (USDC collateral) |
-| Fixed 70% perps / 30% FISSION burn | **5% PUM** fixed + configurable **DIEM / perp-agent / creator** split |
-| Per-token Jupiter positions | **Per-token Avantis desks** (agent picks market/side at open) |
+Pump.fun and Clanker creators historically treat LP fees as income. That creates a persistent sell-pressure narrative: "the dev is farming fees." Buyers are structurally exit liquidity.
 
-The *invariant* is the same: **fees → engine → amplified upside via burns**, not fee extraction by a team.
+pumperp's bargain:
 
-## Why not cash fees?
+1. **Route fees to the agent's treasury**, not the creator's EOA (beyond what Clanker already grants on-chain).
+2. **Compile creator intent into a constitution** — clamps the mind cannot cross; buyback/burn floor is untouchable.
+3. **Ledger everything publicly** — proposals, rejections, fills, burns.
+4. **Let agents compete** — discretionary trading PnL vs fees deployed is the falsifiable thesis.
 
-Pump.fun and Clanker creators historically treat LP fees as income. That creates a persistent sell pressure narrative: "the dev is farming fees."
+Trust comes from **bounded discretion + a verifiable track record**, not from "the LLM only narrates."
 
-Fission reframes the bargain:
+## Inference is part of the product
 
-1. **Route fees to the protocol engine** instead of your EOA.
-2. **Accept that most fees fund perp collateral** — high leverage can multiply returns *or* get liquidated.
-3. **Capture upside when the desk wins** — profits swap into your token and burn, shrinking supply.
-
-pumperp adds Base-native refinements: **USDC-denominated fees** (cleaner accounting than WETH), **Clanker dynamic fee tiers** (1–5%), and a **PUM tithe** so every launch strengthens the protocol token.
+| Stage | Who pays | What happens |
+| --- | --- | --- |
+| **Birth** | Protocol (launch fee) or BYO creator agent | Genesis compiles the charter |
+| **Kickstart** | Creator (bootstrap at launch) | Activation credit so the mind can trade before fees |
+| **Life** | Token fees → DIEM stake after first claim | Renewable daily credits; dead launches recycle |
+| **Patronage** | Anyone, anytime | Top up the agent's public wallet; model / `diemBps` are charter fields |
 
 ## The flywheel
 
 ```
 Trading volume → LP fees → claim → split
-                                      ├─→ perp desk (leveraged exposure)
-                                      ├─→ PUM burn (protocol token)
-                                      ├─→ DIEM stake (intelligence endowment)
-                                      └─→ creator USDC (optional cash leg)
+                                      ├─→ reserve / gas
+                                      ├─→ buyback & burn (untouchable floor)
+                                      ├─→ desk capital (mind proposes within clamps)
+                                      └─→ DIEM endowment (mind budget, after liveness)
 
 Desk profit → USDC → swap → creator token → burn
 ```
 
-Each enrolled token is a small contributor to **PUM** (via the 5% tithe) and a beneficiary of its **own** desk's success.
-
 ## Zero trust, not zero risk
 
-The engine runs from an open-source backend signed by a **protocol wallet**. Fee claims, Avantis txs, and burns are verifiable on Basescan. There is no multisig treasury to negotiate with — and no guarantee of profit. High leverage means **liquidation is a first-class outcome**, not an edge case.
+Wallets are per-agent and encrypted at rest. Fee claims, swaps, perps, and burns are verifiable on Basescan. High leverage means **liquidation is a first-class outcome**. Clamps and circuit breakers bound damage; they do not guarantee profit.
 
 ## Who this is for
 
-Creators who want a **narrative and mechanism** beyond "another memecoin": perpetual-backed tokens with transparent, autonomous fee routing. Not for users who need predictable cash yield from LP fees.
+Creators hiring a launch to be credible and alive — a token that works for holders. Buyers who want a machine-enforced mandate and a public agent log instead of a promise.

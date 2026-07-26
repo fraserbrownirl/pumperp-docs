@@ -46,5 +46,5 @@ See [Contributing](/contributing) in the docs site.
 
 | Repo | Role |
 | --- | --- |
-| [fraserbrown/pumperp](https://github.com/fraserbrown/pumperp) | App, backend, contracts |
-| `pumperp-docs` (this repo) | Documentation site |
+| ClawBase monorepo (`~/clawbase`) | App, API, MCP, miniapp — **canonical product sources** (`STRATEGY.md`, `docs/*`) |
+| `pumperp-docs` (this repo) | Documentation site derived from those sources |

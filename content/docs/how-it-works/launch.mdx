@@ -1,66 +1,36 @@
 ---
 title: Launch flow
-description: Clanker v4 deploy, registry enrollment, and reward split at creation time.
-llmDescription: "pumperp launch mechanics. POST /api/v1/tokens/launch deploys via clanker-sdk v4 on Base: USDC paired Uniswap v4 pool, dynamic fee tier FEE_CONFIGS, protocol wallet as fee recipient. buildRewardSplit validates diemBps+perpBps+creatorBps=9500 with PUM_REWARD_BPS=500 fixed. ProtocolRegistry.enroll stores underlying/isLong/leverage (registry fields; desk agent may override market/side). POST /tokens/register for existing Clanker tokens. No separate Pump.fun-style registration step."
+description: Charter compile, fund agent wallet, Clanker deploy, mind bootstrap.
+llmDescription: "pumperp launch via ClawBase. Creator compiles charter chat/default/submit. Funds per-agent wallet with launch fee + gas + optional bootstrap. POST charter/launch: platform fee to CLAWBASE_PLATFORM_WALLET, Clanker v4 deploy from agent wallet, treasury bind, activation credit, mind armed. Public prospectus at #t/0x. No ProtocolRegistry enrollment UX. Amendments delayed and versioned."
 ---
 
-Launch is a **single API call** (or wizard) that deploys the Clanker token and enrolls it in the protocol registry.
+Launch is **charter → fund → deploy** on the Farcaster miniapp (or MCP/API).
 
-## Endpoint
+## Steps
 
-```http
-POST /api/v1/tokens/launch
-Content-Type: application/json
-```
+1. **Compile a charter** — chat, "use default", or BYO `charter_submit` (engine + persona + mandate).
+2. **Fund the agent wallet** — platform fee (`CLAWBASE_LAUNCH_FEE_ETH`, default 0.002) + gas (+ optional inference bootstrap).
+3. **Launch** — `POST /agents/:id/charter/launch` with name/symbol/image.
+4. **Bind** — Clanker v4 deploy from the agent wallet → treasury rules locked → activation credit → mind armed → agent `running`.
+5. **Prospectus** — public page `#t/0x…` shows mandate, rules, ledger, agent log.
 
-Key body fields:
-
-| Field | Purpose |
-| --- | --- |
-| `name`, `symbol`, `image` | Token metadata |
-| `rewardSplit` or `diemPct` / `perpPct` / `creatorPct` | Fee allocation (see [Fee routing](/how-it-works/fee-routing)) |
-| `creatorBuyUsdc` | Optional initial buy of your token |
-
-## Clanker v4 specifics
-
-pumperp uses **Clanker SDK v4** on Base:
-
-- **Paired token:** USDC (`0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`)
-- **Pool:** Uniswap v4 via Clanker hooks
-- **Fees:** Dynamic tier (1–5% max aggression) — trading fees accrue to configured recipients
-- **Infrastructure:** `ClankerLocker` → `collectRewards(token)` → `ClankerFeeLocker` keyed by `(recipient, USDC)`
-
-Fee recipients are set **at deploy time**. The protocol wallet receives the protocol share; the creator wallet receives the creator share directly on Clanker — they claim their USDC without going through the engine.
-
-## Registry enrollment
-
-After deploy, the backend calls `ProtocolRegistry.enroll` with:
-
-```solidity
-function enroll(address token, string underlying, bool isLong, uint8 leverage) external onlyOwner
-```
-
-Registry fields are stored onchain for indexing and display. **Desk entry** uses the agent (`decideDeskEntry`) to pick live market/side unless signal filter is disabled.
-
-## Register existing token
+## API shape (auth required except public GETs)
 
 ```http
-POST /api/v1/tokens/register
+POST /api/v1/agents/:id/charter/chat
+POST /api/v1/agents/:id/charter/default
+POST /api/v1/agents/:id/charter/submit
+POST /api/v1/agents/:id/charter/launch
 ```
 
-For tokens already deployed on Clanker with correct fee configuration. Verifies pool and recipient setup before enroll.
+Key launch body fields: `name`, `symbol`, `image?`, `description?`, `devBuyEth?`.
 
-## Compared to Fission registration
+## Clanker v4
 
-Fission required a **second step** after Pump.fun: submit mint, verify PDA fee share, confirm admin revoked.
+- Deployed from the **agent's** wallet (not a single shared protocol deployer for creator tokens).
+- Fee recipients / vault follow Clanker v4 + charter fee splits.
+- Platform flat ETH fee is separate from LP fee routing.
 
-pumperp **bakes recipients into the Clanker deploy** — there is no separate "share config verification" step because the SDK sets `rewards.recipients` when the token is created.
+## What is not in the live path
 
-## Deploy order (protocol operator)
-
-1. Deploy `ProtocolRegistry.sol` on Base
-2. Launch **PUM** (protocol token) via Clanker
-3. Configure backend `.env` — registry address, PUM address, protocol private key (see [Deployment](/operations/deployment))
-4. Creators can launch via the frontend or API
-
-See [Deployment](/operations/deployment) for the full env table.
+Legacy Express `POST /tokens/launch` + `ProtocolRegistry.enroll` is **not** the current creator UX. Prefer clawbase `docs/ARCHITECTURE.md` over older registry-centric docs.

@@ -1,104 +1,45 @@
 ---
 title: Deployment
-description: Env vars, deploy order, and dev commands for app and docs.
-llmDescription: "pumperp deployment guide. Order: forge DeployRegistry on Base, launch PUM via Clanker SDK onchain, set backend env PROTOCOL_PRIVATE_KEY PROTOCOL_TOKEN_ADDRESS REGISTRY_CONTRACT_ADDRESS DIEM_TOKEN_ADDRESS BASE_RPC_URL optional VENICE_API_KEY PINATA_JWT NEYNAR_API_KEY. No Clanker or 1inch API keys required. Swaps via Uniswap v3/v4. Dev: forge test, backend npm run dev :3001, frontend npm run dev. Docs pumperp-docs on Vercel docs.pumperp.com A record 76.76.21.21."
+description: Fly API + Vercel miniapp cutover for pumperp.com.
+llmDescription: "Deploy ClawBase as pumperp. API on Fly.io pumperp-api with SQLite volume. Miniapp on Vercel project pumperp root apps/miniapp. Required secrets CLAWBASE_MASTER_KEY BASE_RPC_URL VENICE or CLAWBASE_LLM CLAWBASE_APP_DOMAIN CLAWBASE_PLATFORM_WALLET. Optional CLAWBASE_DIEM_VAULT. Verify GET /api/v1/public/config includes mind inference fields. Docs site pumperp-docs on docs.pumperp.com. Canonical runbook clawbase docs/CUTOVER.md."
 ---
 
-## Deploy order (protocol)
+Canonical runbook: clawbase `docs/CUTOVER.md`.
 
-1. **Registry** — `cd contracts && forge script script/DeployRegistry.s.sol --rpc-url $BASE_RPC_URL --broadcast`
-2. **PUM** — launch protocol token via Clanker (same path as creator tokens)
-3. **Backend** — configure `.env` from `.env.example`, fund protocol wallet with ETH + operational USDC
-4. **Verify** — `npx tsx backend/scripts/avantis-test.ts read`
-5. **Frontend** — set `VITE_API_BASE`, deploy static/Vite build
+## Deploy order
 
-## Backend environment
+1. **API** — Fly app `pumperp-api` (`fly.toml` in clawbase root), persistent volume for SQLite.
+2. **Miniapp** — Vercel project `pumperp`, root `apps/miniapp`, domain `pumperp.com` (same-origin `/api` rewrite to Fly).
+3. **Docs** — Vercel project `pumperp-docs` → `docs.pumperp.com` (this repo).
 
-Copy `backend/.env.example` → `backend/.env`.
-
-### Required
+## API environment (high level)
 
 | Variable | Purpose |
 | --- | --- |
-| `PROTOCOL_PRIVATE_KEY` | Signs all onchain engine txs |
-| `PROTOCOL_TOKEN_ADDRESS` | PUM token |
-| `REGISTRY_CONTRACT_ADDRESS` | Enrolled token registry |
-| `DIEM_TOKEN_ADDRESS` | DIEM endowment token |
-| `BASE_RPC_URL` | Primary RPC |
+| `CLAWBASE_MASTER_KEY` | Encrypts agent wallets — back up |
+| `CLAWBASE_DB_PATH` | e.g. `/data/clawbase.sqlite` |
+| `CLAWBASE_NETWORK` | `base` |
+| `BASE_RPC_URL` | Dedicated RPC |
+| `VENICE_API_KEY` / `CLAWBASE_LLM_*` | Genesis + mind |
+| `CLAWBASE_APP_DOMAIN` | `pumperp.com` (Quick Auth) |
+| `CLAWBASE_LAUNCH_FEE_ETH` | Flat launch fee |
+| `CLAWBASE_PLATFORM_WALLET` | Fee recipient |
+| `CLAWBASE_DIEM_VAULT` | Optional; enables real `diemSplitBps` |
+| `CLAWBASE_ACTIVATION_CREDIT_USD` | Kickstart credit (default `1`) |
+| `CLAWBASE_LIVENESS_WINDOW_DAYS` | Recycle window (default `14`) |
 
-### Recommended
-
-| Variable | Purpose |
-| --- | --- |
-| `BASE_RPC_FALLBACKS` | Comma-separated RPC fallbacks |
-| `CLANKER_FEE_LOCKER_ADDRESS` | Fee claim target (defaults in `config.ts`) |
-| `DEPLOY_BLOCK` | Registry deploy block for log indexing |
-
-### Optional (feature flags)
-
-| Variable | Purpose |
-| --- | --- |
-| `VENICE_API_KEY` | Venice LLM desk agent; or stake VVV + `VENICE_AUTO_MINT_KEY=true` |
-| `VENICE_AGENT_ENABLED` | Set `false` to skip LLM and use momentum signals only |
-| `PINATA_JWT` | IPFS pin for creator token images at launch |
-| `NEYNAR_API_KEY` / `NEYNAR_CLIENT_ID` | Farcaster integration |
-| `SIGNAL_*` | Momentum/volatility entry filters (see [Agents & signals](/engine/agents-and-signals)) |
-
-### Ignore (legacy placeholders)
-
-These keys exist in `.env.example` but **no production worker reads them**:
-
-- `CLANKER_API_KEY` — deploy is onchain via `clanker-sdk`, not a REST API
-- `ONEINCH_API_KEY` — swaps use Uniswap routers in `uniswap.ts` / `univ4.ts`
-
-Never commit `.env` or secrets.
-
-## Local development
+## Verify
 
 ```bash
-# Contracts
-cd contracts && forge test
+curl https://pumperp-api.fly.dev/api/v1/public/config
+# expect inferenceBootstrapMinEth, activationCreditUsd,
+# livenessWindowDays, defaultMindIntervalMinutes
 
-# Backend
-cd backend && cp .env.example .env && npm install && npm run dev
-
-# Frontend (repo root)
-npm install && npm run dev
+curl https://pumperp.com/api/v1/public/config
+curl https://pumperp.com/.well-known/farcaster.json
 ```
 
-Backend default port: **3001**. Frontend: Vite dev server (see `vite.config.js`).
+## Rollback
 
-## Documentation site
-
-This repo (`pumperp-docs`):
-
-```bash
-cp .env.example .env.local
-pnpm install
-pnpm dev          # http://localhost:3000
-pnpm check:frontmatter
-pnpm build
-```
-
-Production env:
-
-```
-NEXT_PUBLIC_DOCS_BASE_URL=https://docs.pumperp.com
-NEXT_PUBLIC_GITHUB_REPO_URL=https://github.com/fraserbrownirl/pumperp-docs
-NEXT_PUBLIC_GITHUB_BRANCH=main
-```
-
-### Vercel + DNS
-
-1. Import `pumperp-docs` repo (git push → auto deploy)
-2. Set env vars above
-3. **One** DNS record for `docs`: A → `76.76.21.21` (do not also CNAME the same host)
-
-## Docs vs app repos
-
-| Repo | Host |
-| --- | --- |
-| `pumperp` | pumperp.com + API |
-| `pumperp-docs` | docs.pumperp.com |
-
-Keep docs in sync when API or fee model changes.
+- Frontend: promote previous Vercel production deployment.
+- API: redeploy prior Fly image; SQLite volume retains agent state.

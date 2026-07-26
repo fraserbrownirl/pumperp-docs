@@ -1,79 +1,43 @@
 ---
 title: Architecture
-description: Frontend, Express backend, workers, and onchain registry.
-llmDescription: "pumperp system architecture. Frontend Vite index.html src/js launcher dashboard wallet. Backend Express backend/src api routes controllers workers scheduler services clanker registry uniswap perp/avantis state config. Workers fee-claimer desk-manager buyback-engine creator-buyback diem-engine desk-risk profit-checker price-sampler. ProtocolRegistry.sol onchain enrollment. In-memory state.ts accumulators reconcile on restart. No database. PerpVenue interface abstracts Avantis."
+description: Miniapp, Fastify API, SQLite ledger, per-agent wallets, mind loop.
+llmDescription: "pumperp / ClawBase architecture. apps/miniapp Vite Farcaster client on pumperp.com. apps/api Fastify SQLite agents charter treasury mind inference automations public prospectus. packages/core wallets Clanker swaps Avantis intel. packages/mcp and sdk for agents. Per-agent encrypted wallets. Propose/validate clamp gate. Mind cadence scheduler desk autopilot off by default. Source of truth: clawbase docs/ARCHITECTURE.md."
 ---
 
 ```
-Frontend (Vite)              Backend (Express + workers)
-index.html, src/js/     →    backend/src/
-                             ├── api/           REST handlers
-                             ├── workers/       scheduler-driven engine
-                             │   ├── fee-claimer
-                             │   ├── desk-manager
-                             │   ├── buyback-engine
-                             │   ├── creator-buyback
-                             │   ├── diem-engine
-                             │   ├── desk-risk
-                             │   └── profit-checker
-                             ├── services/
-                             │   ├── clanker.ts
-                             │   ├── registry.ts
-                         │   ├── uniswap.ts       USDC/WETH/token swaps (v3 + v4)
-                         │   ├── venice.ts        LLM desk agent (optional)
-                         │   ├── agent.ts         decideDeskEntry
-                         │   ├── market-signal.ts Pyth momentum fallback
-                         │   └── perp/avantis.ts
-                             ├── state.ts
-                             └── config.ts
+Miniapp (Vite)                 Platform API (Fastify + SQLite)
+apps/miniapp/             →    apps/api/src/
+  launch / charter chat          ├── routes/     agents, charter, treasury, automations
+  feed / prospectus              ├── mind.ts     cadence + interrupts
+                                 ├── clamp-gate  propose → validate
+                                 ├── treasury.ts claim / buyback / desk / DIEM
+                                 ├── inference   activation + endowment + recycle
+                                 └── runtime.ts  LLM turn + tools
 
-Contracts (Foundry)          contracts/src/ProtocolRegistry.sol
+packages/core                  packages/mcp · packages/sdk
+wallets · Clanker · swaps ·    MCP tools + typed HTTP client
+Avantis · market intel
 ```
 
 ## Layer responsibilities
 
 | Layer | Role |
 | --- | --- |
-| **Frontend** | Launch wizard, live dashboard, wallet connect, stats |
-| **API** | Launch/register tokens, expose stats, buybacks, health |
-| **Workers** | Autonomous fee claim, desk management, buybacks, risk |
-| **Services** | Chain I/O — Clanker, Avantis, Uniswap, registry reads |
-| **Registry** | Onchain list of enrolled tokens + `(underlying, isLong, leverage)` |
-| **State** | In-memory queues and accumulators (reconcile on restart) |
+| **Miniapp** | Farcaster launch UX, charter chat, public prospectus |
+| **API** | Multi-tenant agents, charter lifecycle, treasury tick, mind scheduler |
+| **Core** | Chain I/O — wallets, Clanker, Uniswap, Avantis |
+| **MCP/SDK** | Same surface for Claude Code / external agents (`charter_submit`, automations, …) |
 
-## Persistence model
+## Persistence
 
-| Data | Where |
-| --- | --- |
-| Enrolled tokens, pause status | `ProtocolRegistry` on Base |
-| Open Avantis positions | Avantis `TradingStorage` onchain |
-| Pending perp USDC, buyback queues, desk refs | **In memory** (`state.ts`) |
-| Worker health | In memory (`scheduler.ts`) |
+- **SQLite** on a persistent Fly volume — agents, charters, ledger events, mind state, inference balances. Not in-memory queues.
+- **Per-agent wallets** encrypted with `CLAWBASE_MASTER_KEY` (AES-256-GCM).
 
-On restart, workers re-read registry + Avantis and **reconcile** desk references. Unclaimed in-memory allocations may be lost — design assumes frequent fee cycles, not long downtime.
+## Control loop
 
-## Perp venue abstraction
+1. Creator compiles a charter (chat, default, or BYO submit).
+2. Launch binds token + treasury rules + persona; bootstrap inference; arm mind.
+3. Mind ticks propose trades / notes; **clamp-gate** rejects illegal proposals into the ledger.
+4. Treasury tick claims fees, runs mandatory buybacks, risk exits, DIEM stake/recycle.
 
-`PerpVenue` (`backend/src/services/perp/PerpVenue.ts`) abstracts the venue. The live implementation is **`avantis.ts`** — tx-builder API, data API, Pyth prices, USDC collateral.
-
-Swaps are **Uniswap on Base** (`uniswap.ts`, `univ4.ts`) — not 1inch aggregators. Do not wire GMX or Jupiter into workers; swap perp venues by implementing a new `PerpVenue` adapter.
-
-## Protocol wallet
-
-A single hot wallet (`PROTOCOL_PRIVATE_KEY`) signs:
-
-- Clanker fee claims
-- Avantis open/increase/reduce/close (via unsigned txs from tx-builder)
-- Uniswap / Universal Router swaps for buybacks
-- Token burns to `0x…dEaD`
-
-All txs are observable on [Basescan](https://basescan.org).
-
-## Repo layout
-
-| Path | Purpose |
-| --- | --- |
-| `pumperp/` | App + contracts (main repo) |
-| `pumperp-docs/` | This documentation site (Fumadocs) |
-
-Docs track **implementation**, not the historical GMX plan in `docs/clanker-base-fork-plan-v7.md`.
+Canonical contracts: clawbase `docs/ARCHITECTURE.md`.

@@ -2,40 +2,59 @@
 
 Fast briefing for AI agents editing **pumperp-docs**. Full detail lives in `content/docs/`.
 
-## What pumperp is
+## Canonical sources (do not invent)
 
-Base-native **Fission fork**: Clanker v4 token launches → LP fees (USDC) → autonomous engine → Avantis perp desks + buyback & burn (**PUM** + creator tokens). No vaults. Creator upside is deflationary buyback from desk profits, not cash LP fees (though a configurable **creator USDC** leg exists).
+Public docs are **derived from** the ClawBase monorepo. When product truth drifts, update those first, then rewrite pages here:
+
+| Source (clawbase) | What it owns |
+| --- | --- |
+| `STRATEGY.md` | Problem, approach, metrics, tracks, non-goals |
+| `docs/CHARTER-DESIGN.md` | Charter artifacts, clamps, inference tiers, mind loop |
+| `docs/ARCHITECTURE.md` | API/MCP/SDK contracts, packages, public surfaces |
+| `docs/CUTOVER.md` | Deploy runbook (Fly API + Vercel miniapp) |
+| `README.md` | Repo map, quick start |
+
+App monorepo: local `~/clawbase` (GitHub: create/link `fraserbrownirl/clawbase` when publishing). Live app: [pumperp.com](https://pumperp.com). API: `pumperp-api.fly.dev`.
+
+## What pumperp is (current)
+
+**Agentic finance on Base.** Clanker v4 launches → per-token agent wallet + fee-funded treasury → **genuine trading discretion inside a machine-enforced charter constitution** (clamps, untouchable buyback/burn, public ledger). Trust = bounded discretion + verifiable track record.
+
+Inference: protocol-funded genesis → creator kickstart (activation credit) → prove-then-stake DIEM after first fee claim → patronage anytime. Desk **autopilot is off by default**; the mind proposes, the engine validates clamps and runs mandatory buybacks.
 
 ## Key invariants
 
 - **Chain:** Base mainnet
-- **Launch:** Clanker SDK v4 onchain (protocol wallet) — **no Clanker API key**
-- **Swaps:** Uniswap v3/v4 on Base — **no 1inch API key** in production paths
-- **Fee split:** Fixed **5% PUM** + user allocates **95%** across DIEM / perp-agent / creator (`TokenRewardSplit`)
-- **Perps:** Avantis via `avantis.ts` — USDC collateral, tx-builder API, max ~75× leverage
-- **Desks:** Per-token; agent = Venice LLM first, momentum signals fallback
-- **Legacy — do not document as live:** GMX, pooled buckets, `FEE_SPLIT` 70/30, `CLANKER_API_KEY`, `ONEINCH_API_KEY`, Fission Jupiter/Pump.fun mechanics except as historical contrast
-- **Persistence:** `ProtocolRegistry.sol` onchain; engine queues in memory (`state.ts`)
+- **Launch:** Clanker v4 from the **agent wallet** (not a single protocol deployer for creator tokens)
+- **Charter:** chat / default / BYO `charter_submit` → engine config + persona + public mandate; amendments delayed + public
+- **Money path:** propose → clamp-gate → execute; SQLite append-only ledger (no in-memory accounting as source of truth)
+- **Perps:** Avantis via platform core; risk exits + circuit breaker stay deterministic
+- **Mind:** Venice-first OpenAI-compatible LLM; cadence scheduler + fee-claim interrupts; ClawPump-shaped automations
+- **Legacy — do not document as live:** old Express `state.ts` workers, ProtocolRegistry enrollment as the launch UX, GMX, pooled vault metering as end-state, “LLM owns voice only / desk is the trader”
 
-## Workers (backend)
+## Backend surface (clawbase)
 
-`fee-claimer`, `desk-manager`, `buyback-engine`, `creator-buyback`, `diem-engine`, `desk-risk`, `profit-checker`, `price-sampler`
+- `apps/api` — Fastify + SQLite: agents, charter, treasury tick, mind, inference, automations, public prospectus
+- `packages/core` — wallets, Clanker, swaps, perps, intel
+- `packages/mcp` / `packages/sdk` — agent developer surface
+- `apps/miniapp` — Farcaster miniapp on Vercel (`pumperp.com`)
 
-## Real secrets (backend)
+## Real secrets (API / Fly `pumperp-api`)
 
 | Var | Notes |
 | --- | --- |
-| `PROTOCOL_PRIVATE_KEY` | Required |
-| `VENICE_API_KEY` | Optional; desk LLM |
-| `PINATA_JWT` | Optional; launch images |
-| `NEYNAR_API_KEY` | Optional; Farcaster |
+| `CLAWBASE_MASTER_KEY` | Encrypts agent keys — backup required |
+| `CLAWBASE_PLATFORM_WALLET` | Launch fee recipient |
+| `VENICE_API_KEY` / `CLAWBASE_LLM_*` | Genesis + mind |
+| `CLAWBASE_DIEM_VAULT` / `CLAWBASE_KEEPER_KEY` | Optional until vault cutover |
+| `BASE_RPC_URL` | Dedicated RPC |
+
+See clawbase `docs/CUTOVER.md` + `.env.example`.
 
 ## This repo
 
 Next.js + Fumadocs. Content in `content/docs/`. LLM features: action bar, section menus, `/llms.txt`, `/llms-full.txt`, raw `.md` routes.
 
-When editing: verify against `pumperp/backend/src`, valid frontmatter, `pnpm check:frontmatter`, `pnpm build`.
+When editing: verify against clawbase sources above, valid frontmatter, `pnpm check:frontmatter`, `pnpm build`.
 
 Env: `NEXT_PUBLIC_DOCS_BASE_URL=https://docs.pumperp.com`
-
-App repo: `fraserbrown/pumperp` (or user's fork)

@@ -1,73 +1,47 @@
 ---
 title: Agents & signals
-description: How desk entry picks market, side, and leverage before opening on Avantis.
-llmDescription: "Per-token desk agent decideDeskEntry in agent.ts. Primary path: Venice LLM via venice.ts when VENICE_AGENT_ENABLED and API key available (VENICE_API_KEY or auto-mint). Fallback: momentum signal engine market-signal.ts evaluateEntry on ETH/BTC, rank by abs momentum. SIGNAL.enabled=false opens default long at max leverage. Leverage capped min RISK.leverage AVANTIS_MAX_LEVERAGE. Registry underlying/isLong not binding at open. Pyth Hermes prices."
+description: Hosted mind loop — cadence, clamp-gate, desk autopilot off by default.
+llmDescription: "ClawBase agent mind. start arms mindIntervalMinutes cadence plus fee-claim interrupts. Each tick one budgeted Venice LLM turn with clamp-gated money tools. Desk autopilot off by default — mind proposes entries, engine validates clamps, risk exits, mandatory buybacks. Automations ClawPump-shaped trigger action triggerOnce. Inference activation credit then DIEM after first fee claim. Exhaustion returns 402. Source: clawbase apps/api mind clamp-gate runtime inference."
 ---
 
-Pumperp desks are opened by an **agent** that picks live market structure per token.
+Every launched token gets a **hosted mind** with genuine trading discretion inside the charter constitution.
 
 ## Decision flow
 
 ```mermaid
 flowchart TD
-  Start["manageOneDesk(token)"] --> Halt{Desk halted?}
-  Halt -->|yes| Skip[Skip]
-  Halt -->|no| Pending{perp USDC ≥ min?}
-  Pending -->|no| Skip
-  Pending -->|yes| Exists{Desk exists?}
-  Exists -->|yes| Increase[Increase position]
-  Exists -->|no| Agent["decideDeskEntry(token, pendingUsdc)"]
-  Agent --> Venice{Venice LLM available?}
-  Venice -->|yes| VPlan[JSON trade plan]
-  Venice -->|no| Signals[Momentum signal scan]
-  VPlan --> Allow{allow?}
-  Signals --> Allow
-  Allow -->|no| Defer[Defer — re-queue USDC]
-  Allow -->|yes| Open[Open Avantis desk]
+  Start["mind tick / interrupt"] --> Budget{Inference left?}
+  Budget -->|no| Quiet["402 / mind quiet"]
+  Budget -->|yes| LLM["One LLM turn + tools"]
+  LLM --> Tool{Money tool?}
+  Tool -->|no| Note[Public note / speak]
+  Tool -->|yes| Gate["clamp-gate validate"]
+  Gate -->|reject| LedgerR[Ledger rejection]
+  Gate -->|ok| Exec[Execute via core]
+  Exec --> LedgerO[Ledger fill]
 ```
 
-## Two-tier agent (`decideDeskEntry`)
+## Mind loop
 
-Located in `backend/src/services/agent.ts`.
+- `start` arms a per-agent cadence (`mindIntervalMinutes`, default **15**) plus ledger interrupts (e.g. fee claim).
+- Each tick is one **budgeted** OpenAI-compatible turn (Venice-first).
+- Money tools are **proposals**; TypeScript validates against charter clamps before any tx.
+- **Desk autopilot is off by default** — the mind opens risk; the engine still runs risk exits and the untouchable buyback loop.
 
-### 1. Venice LLM (primary)
+## Inference lifecycle
 
-When `VENICE_AGENT_ENABLED=true` (default) and a Venice API key resolves (`VENICE_API_KEY` or auto-mint via `VENICE_AUTO_MINT_KEY`):
+1. Launch credits **activation** USD (depleting).
+2. Charter `diemBps` accrues a **pending** endowment from fees.
+3. First fee claim (liveness) **stakes** DIEM for renewable daily credits.
+4. No claim within the liveness window → pending USDC **recycles** to the platform endowment.
 
-- Sends Pyth/momentum snapshot + pending USDC to Venice chat completions
-- Expects JSON: `{ allow, market, side, leverage, reason }`
-- Markets constrained to `ETH` / `BTC`; leverage capped by Avantis + `RISK.leverage`
-- DIEM fee slice funds the intelligence stack — agent decisions are the operational payoff of that leg
+## Automations
 
-### 2. Signal engine (fallback)
+ClawPump-shaped `{ trigger, action, triggerOnce }`:
 
-If Venice is disabled, unreachable, or returns bad JSON:
+- Triggers: price level, ISO schedule, cron
+- Actions: `agent_prompt`, `tool_call`
 
-1. For each market in `['ETH', 'BTC']`
-2. Fetch signal from `market-signal.ts` (Pyth Hermes + rolling samples)
-3. Evaluate long/short via `evaluateEntry`
-4. Rank by `|momentumPct|`, pick best candidate
+## Fallback signals
 
-When `SIGNAL.enabled === false` ("full degen"):
-
-- Opens **long ETH** at max leverage — no filter
-
-## Signal parameters
-
-| Config | Default | Meaning |
-| --- | --- | --- |
-| `SIGNAL.entryMomentumPct` | 0.0015 | Min \|momentum\| to enter |
-| `SIGNAL.maxVolatilityPct` | 0.03 | Skip if vol too high |
-| `SIGNAL.requireActiveSession` | false | Restrict to active trading session |
-| `SIGNAL.momentumLookbackMs` | 900000 | 15 min sample window |
-| `VENICE_AGENT_ENABLED` | true | Try LLM before signals |
-
-## Leverage
-
-```typescript
-leverage = Math.min(config.RISK.leverage, config.AVANTIS_MAX_LEVERAGE, avantisPairCap)
-```
-
-## Registry vs desk
-
-`ProtocolRegistry` stores `underlying`, `isLong`, `leverage` at enroll time for **display/indexing**. The desk agent chooses live market/side at open — registry fields are not binding.
+Momentum / market intel tools remain available to the mind and to MCP clients. They do not bypass clamps. Legacy “auto-open long at max leverage when signals disabled” is **not** the live default.
