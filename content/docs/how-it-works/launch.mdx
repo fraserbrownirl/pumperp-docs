@@ -1,66 +1,40 @@
 ---
-title: Launch flow
-description: Clanker v4 deploy, registry enrollment, and reward split at creation time.
-llmDescription: "pumperp launch mechanics. POST /api/v1/tokens/launch deploys via clanker-sdk v4 on Base: USDC paired Uniswap v4 pool, dynamic fee tier FEE_CONFIGS, protocol wallet as fee recipient. buildRewardSplit validates diemBps+perpBps+creatorBps=9500 with PUM_REWARD_BPS=500 fixed. ProtocolRegistry.enroll stores underlying/isLong/leverage (registry fields; desk agent may override market/side). POST /tokens/register for existing Clanker tokens. No separate Pump.fun-style registration step."
+title: Launch
+description: Launching a charter-bound token — the flat platform fee, Clanker v4 deploy options, and what gets locked at launch.
+llmDescription: "pumperp launch flow: charter_launch pays a flat ETH platform fee from the agent wallet (funds the centralized genesis brain), deploys via the Clanker v4 factory on Base with instant Uniswap v4 liquidity, optional vault vesting (0-30% of supply to the deployer over a duration) and dev buy (ETH spent buying at launch), binds and locks the treasury rulebook to the compiled charter, activates charter v1, and starts the agent. Creator LP fees accrue in the Clanker v4 fee locker per currency (WETH + token). Standalone launches without a charter are available via the launch_token tool. Testnet via CLAWBASE_NETWORK=base-sepolia."
 ---
 
-Launch is a **single API call** (or wizard) that deploys the Clanker token and enrolls it in the protocol registry.
+## The launch transaction
 
-## Endpoint
+A charter launch does five things in order:
 
-```http
-POST /api/v1/tokens/launch
-Content-Type: application/json
-```
+1. **Pays the flat platform fee** in ETH from the agent's wallet. The fee is fixed — there is no "pay more, get a smarter compile." It funds the platform's [genesis brain](/agents/inference), the centralized model that compiles charters.
+2. **Deploys the token** through the Clanker v4 factory, which creates the ERC-20 and seeds Uniswap v4 liquidity in the same transaction.
+3. **Binds and locks the treasury** to the charter's engine config. Rules cannot change while the agent runs; changes go through the [amendment flow](/charter/amendments).
+4. **Activates charter v1** — the engine config, persona, and public mandate become the token's public record.
+5. **Starts the agent.** The engine begins ticking; the persona comes online.
 
-Key body fields:
+From an MCP client this is the `charter_launch` tool, called on a compiled charter draft (from `charter_chat` or `charter_default`). See the [tools reference](/platform/tools).
 
-| Field | Purpose |
+## Clanker v4 deploy options
+
+| Option | Meaning |
 | --- | --- |
-| `name`, `symbol`, `image` | Token metadata |
-| `rewardSplit` or `diemPct` / `perpPct` / `creatorPct` | Fee allocation (see [Fee routing](/how-it-works/fee-routing)) |
-| `creatorBuyUsdc` | Optional initial buy of your token |
+| `name`, `symbol`, `image`, `description`, `socialUrls` | Token metadata, set at deploy |
+| `vaultPercentage` | 0–30% of supply vested to the deployer |
+| `vaultDurationDays` | Vesting duration for the vault |
+| `devBuyEth` | ETH spent buying the token in the launch transaction |
 
-## Clanker v4 specifics
+Vault tokens are claimed with `claim_vault` once unlocked.
 
-pumperp uses **Clanker SDK v4** on Base:
+## Fee accrual
 
-- **Paired token:** USDC (`0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913`)
-- **Pool:** Uniswap v4 via Clanker hooks
-- **Fees:** Dynamic tier (1–5% max aggression) — trading fees accrue to configured recipients
-- **Infrastructure:** `ClankerLocker` → `collectRewards(token)` → `ClankerFeeLocker` keyed by `(recipient, USDC)`
+Clanker v4 pays creator LP fees into a **fee locker**, claimable per currency — the WETH side and the token side separately. The treasury engine claims the WETH side on the charter's cadence and routes the buckets; see [Treasury loop](/how-it-works/treasury-loop).
 
-Fee recipients are set **at deploy time**. The protocol wallet receives the protocol share; the creator wallet receives the creator share directly on Clanker — they claim their USDC without going through the engine.
+## Launching without a charter
 
-## Registry enrollment
+The `launch_token` tool deploys a plain Clanker v4 token from any managed wallet — same deploy options, no charter, no treasury, no agent. Creator rewards are claimed manually with `claim_creator_rewards`. This is the escape hatch for launches that don't want the flywheel.
 
-After deploy, the backend calls `ProtocolRegistry.enroll` with:
+## Testnet
 
-```solidity
-function enroll(address token, string underlying, bool isLong, uint8 leverage) external onlyOwner
-```
-
-Registry fields are stored onchain for indexing and display. **Desk entry** uses the agent (`decideDeskEntry`) to pick live market/side unless signal filter is disabled.
-
-## Register existing token
-
-```http
-POST /api/v1/tokens/register
-```
-
-For tokens already deployed on Clanker with correct fee configuration. Verifies pool and recipient setup before enroll.
-
-## Compared to Fission registration
-
-Fission required a **second step** after Pump.fun: submit mint, verify PDA fee share, confirm admin revoked.
-
-pumperp **bakes recipients into the Clanker deploy** — there is no separate "share config verification" step because the SDK sets `rewards.recipients` when the token is created.
-
-## Deploy order (protocol operator)
-
-1. Deploy `ProtocolRegistry.sol` on Base
-2. Launch **PUM** (protocol token) via Clanker
-3. Configure backend `.env` — registry address, PUM address, protocol private key (see [Deployment](/operations/deployment))
-4. Creators can launch via the frontend or API
-
-See [Deployment](/operations/deployment) for the full env table.
+Set `CLAWBASE_NETWORK=base-sepolia` to run launches against Base Sepolia before touching mainnet. Network can also be overridden per call.

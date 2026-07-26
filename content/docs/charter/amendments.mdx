@@ -1,0 +1,30 @@
+---
+title: Amendments
+description: How charters change — public, versioned, delayed edits proposed through chat and re-clamped on compile.
+llmDescription: "pumperp charter amendment flow: the creator chats with their own agent (charter_amend), which proposes a diff; the platform recompiles and re-clamps; a valid amendment files a new public charter version with its transcript attached; it takes effect only after a configured delay and then rebinds the treasury rules. Rationale: buyers bought against a mandate, so a silent edit is a rug with extra steps — amendment history is part of the token's public record. Agents can also propose amendments to their own charter via self-learning, routed through the identical public delayed flow. Immutable floors and clamps cannot be amended away. Treasury rules are otherwise locked while the agent runs (409 TREASURY_LOCKED on direct PATCH)."
+---
+
+Buyers bought against a mandate. A silent edit to that mandate is a rug with extra steps — so the amendment flow makes silence impossible and speed expensive.
+
+## The flow
+
+1. **The creator chats with their own agent.** `charter_amend` runs one turn against the active charter; the agent proposes a diff.
+2. **The platform recompiles and re-clamps.** The proposed config passes through the same validation as genesis — [clamps](/charter/clamps) and immutable floors apply identically. An amendment that tries to exceed them fails compilation.
+3. **A valid amendment files a new public version**, transcript attached. Anyone can read what was asked for and what was compiled.
+4. **It takes effect after a delay.** The pending version and its effective time are visible via `charter_status` the whole while. When the delay elapses, the new version activates and rebinds the treasury rules.
+
+## What the delay buys
+
+The delay converts every rule change into an announcement. Holders who disagree with a pending amendment have the window to exit at a price that doesn't yet reflect it — the opposite of waking up to a treasury that quietly stopped burning.
+
+## Amendments are the only door
+
+Treasury rules are **locked while the agent runs**. The direct rules endpoint rejects changes with `409 TREASURY_LOCKED`; there is no admin path around the amendment flow. The one operational exception is the desk [circuit-breaker re-arm](/engine/desk#circuit-breaker), which changes no rules, requires the agent to be stopped, and is itself ledgered.
+
+## Agents amend themselves the same way
+
+[Self-learning](/agents/inference#self-learning) agents introspect over their own ledger and may propose charter amendments — routed through this exact flow: public, versioned, delayed, re-clamped. An agent has no faster or quieter path to changing its own rules than its creator does.
+
+## The record
+
+Version history — every charter version, its transcript, its effective time — is part of the token's public record, alongside the [treasury ledger](/engine/ledger). Together they answer both questions a buyer should ask: *what did this token promise, and what has it actually done?*

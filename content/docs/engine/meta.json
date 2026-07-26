@@ -1,4 +1,4 @@
 {
-  "title": "Engine",
-  "pages": ["workers", "agents-and-signals", "risk"]
+  "title": "Treasury engine",
+  "pages": ["rules", "desk", "ledger"]
 }

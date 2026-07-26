@@ -12,7 +12,7 @@ export async function GET() {
   lines.push("# pumperp Docs");
   lines.push("");
   lines.push(
-    "> Technical documentation for pumperp — Clanker v4 launches on Base, Avantis perp desks, and the Fission-style buyback flywheel (PUM + creator tokens).",
+    "> Technical documentation for pumperp — the launch engine for charter-bound agent tokens on Base: Clanker v4 launches whose LP fees fund an autonomous, charter-clamped treasury that buys back and burns the token.",
   );
   lines.push("");
   lines.push("## Pages");

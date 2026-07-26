@@ -14,7 +14,7 @@ export const baseOptions: BaseLayoutProps = {
     },
     {
       text: "GitHub",
-      url: "https://github.com/fraserbrown/pumperp",
+      url: "https://github.com/fraserbrownirl/pumperp-docs",
       external: true,
     },
   ],

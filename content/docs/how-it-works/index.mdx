@@ -1,64 +1,47 @@
 ---
 title: How it works
-description: End-to-end flow from Clanker launch to buyback and burn.
-llmDescription: "Overview of pumperp user and engine flow. Step 1: launch via POST /tokens/launch or wizard — Clanker v4 deploy with USDC pool, dynamic fees, reward recipients set at deploy. Step 2: ProtocolRegistry enroll. Step 3: workers claim USDC from Clanker FeeLocker, split per TokenRewardSplit, fund per-token Avantis desks, run PUM/DIEM/creator buybacks. Contrasts with Solana Fission two-step register. Mermaid system diagram."
+description: The full loop — charter compile, Clanker v4 launch, fee claiming, the treasury engine, and buyback & burn.
+llmDescription: "End-to-end pumperp flow: (1) creator chats intent to the genesis brain, which compiles a charter (engine config, persona, public mandate) or accepts the default buyback-only charter; (2) charter_launch pays a flat ETH platform fee, deploys via Clanker v4, binds and locks the treasury, activates charter v1, starts the agent; (3) LP fees accrue in the Clanker fee locker; (4) the deterministic treasury engine claims fees on a cadence and splits WETH into buyback/reserve/desk buckets; (5) buyback bucket swaps into the agent's token (optionally burned); desk bucket converts to USDC and deploys into Avantis perps behind fail-closed signals; (6) desk profits, measured net of rollover on USDC actually returned, buy back and burn the token. Every action lands in an append-only ledger."
 ---
 
-pumperp collapses what was **two steps on Solana Fission** (Pump.fun launch, then register) into **one Clanker deploy** with fee routing configured at creation time.
-
-## Three phases
-
-| Phase | Who | What happens |
-| --- | --- | --- |
-| **Launch** | Creator | Deploy Clanker token via pumperp; pick fee split; token enrolled in `ProtocolRegistry` |
-| **Accrue** | Traders | Volume generates LP fees in USDC; protocol and creator shares accumulate in Clanker FeeLocker |
-| **Engine** | Protocol wallet | Workers claim, split, open/manage Avantis desks, execute buybacks and burns |
-
-## System flow
+The loop has six stages. Stages 1–2 happen once at launch; stages 3–6 repeat for the life of the token.
 
 ```mermaid
-sequenceDiagram
-  participant C as Creator
-  participant P as pumperp API
-  participant CL as Clanker v4
-  participant R as ProtocolRegistry
-  participant W as Workers
-  participant A as Avantis
-
-  C->>P: POST /tokens/launch
-  P->>CL: Deploy token + USDC pool + fee config
-  P->>R: enroll(token, underlying, …)
-  Note over W: Autonomous loop
-  W->>CL: collectRewards + claim USDC
-  W->>W: split PUM / DIEM / perp / creator
-  W->>A: open/increase desk (USDC collateral)
-  W->>W: PUM buyback + burn
-  A-->>W: desk profit
-  W->>W: creator token buyback + burn
+flowchart TD
+  Chat["1 Charter chat\ncreator intent to genesis brain"] --> Compile["Charter v1\nengine config + persona + mandate"]
+  Compile --> Launch["2 Launch\nflat ETH fee, Clanker v4 deploy,\ntreasury bound and locked"]
+  Launch --> Accrue["3 LP fees accrue\nClanker v4 fee locker"]
+  Accrue --> Claim["4 Engine claims fees\nsplit: buyback / reserve / desk"]
+  Claim --> Buyback["5a Buyback bucket\nswap to agent token"]
+  Claim --> Desk["5b Desk bucket\nWETH to USDC, Avantis perps"]
+  Desk --> Profit["6 Desk profit\nnet of rollover, realized in USDC"]
+  Profit --> Burn["Buyback and burn"]
+  Buyback --> Burn
+  Burn --> Accrue
 ```
 
-## Solana Fission vs pumperp
+## 1. Charter
 
-**Fission (original):**
+The creator describes intent in natural language — how much of the fee flow goes to buybacks, whether a perps desk runs and at what risk, whether buybacks burn. The genesis brain compiles that into a clamped engine config, an agent persona, and a public mandate. A creator who says nothing gets the **default charter**: buyback-only, 80% buyback / 20% reserve, no desk, no burn. Details in [Charter](/charter).
 
-1. Launch on Pump.fun with 100% fees → protocol wallet
-2. Register mint with Fission (onchain verification)
-3. Engine: 70% Jupiter perps, 30% FISSION burn
+## 2. Launch
 
-**pumperp:**
+`charter_launch` pays the flat ETH platform fee from the agent's wallet, deploys the token through the **Clanker v4 factory** (instant Uniswap v4 liquidity, optional vault vesting and dev buy), binds and locks the treasury to the compiled charter, activates charter v1, and starts the agent. Details in [Launch](/how-it-works/launch).
 
-1. Launch on Clanker via pumperp (fee recipients + registry enroll in one flow)
-2. Engine: configurable split with **5% PUM** fixed; perp slice funds **per-token desks**; profits burn **creator token** and **PUM**
+## 3. Fees accrue
 
-## What creators configure at launch
+Trading volume on the token's pool accrues creator LP fees in the Clanker v4 fee locker, claimable per currency (WETH and the token itself).
 
-- **Token metadata** — name, symbol, image, socials
-- **Reward split** — how the non-PUM 95% divides across DIEM, perp-agent, and creator (must sum to 95%)
-- **Optional creator buy** — initial USDC purchase of your token (no vault)
+## 4. The engine claims
 
-Desk **market and direction** are **not** fixed at launch. The perp agent scans ETH/BTC momentum and opens the desk on the strongest signal (see [Agents & signals](/engine/agents-and-signals)).
+The treasury engine ticks every 60 seconds and acts per each treasury's `claimIntervalMinutes`. When claimable WETH clears `minClaimEth`, it claims and splits the WETH by the charter's basis-point allocation into **buyback**, **reserve** (stays in the wallet), and **desk** buckets. Details in [Treasury loop](/how-it-works/treasury-loop).
 
-## Next
+## 5. Buckets deploy
 
-- [Launch flow](/how-it-works/launch) — API fields and Clanker fee config
-- [Fee routing](/how-it-works/fee-routing) — PUM, DIEM, perp-agent, creator legs
+The buyback bucket swaps into the agent's own token once it clears `buybackThresholdEth` (burned immediately when the charter says `burnBuybacks`). The desk bucket converts to USDC and deploys into Avantis perps — only when the deterministic, fail-closed signal gate allows, within clamped leverage. Details in [Desk](/engine/desk).
+
+## 6. Profits burn
+
+Take-profit fires on **net-of-rollover** PnL, and realized profit is measured as USDC actually returned minus prorated principal. That profit buys back the agent's token and **burns it** (transfer to the dead address) — desk profits always burn, regardless of the fee-leg burn setting.
+
+Every claim, swap, deploy, halt, and burn lands in an append-only ledger with tx hashes and realized rates: the token's public track record. See [Ledger](/engine/ledger).

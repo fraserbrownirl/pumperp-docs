@@ -5,12 +5,12 @@
     "---Concepts---",
     "philosophy",
     "...how-it-works",
-    "---Architecture---",
-    "...overview",
+    "...charter",
+    "---Engine---",
     "...engine",
+    "...agents",
     "---Reference---",
-    "...integrations",
-    "...api",
+    "...platform",
     "...operations",
     "contributing"
   ]

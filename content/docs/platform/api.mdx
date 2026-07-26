@@ -1,0 +1,104 @@
+---
+title: API reference
+description: The platform REST surface — agents, swaps, market data, automations, perps, and the treasury, under /api/v1.
+llmDescription: "pumperp platform REST API at http://host:3001/api/v1, auth Authorization: Bearer cbk_... (all endpoints except GET /health). Errors: HTTP status + {error:{code,message}}. Agents: POST/GET /agents, GET/PATCH/DELETE /agents/:id, POST /agents/:id/start|stop, POST/GET /agents/:id/messages, GET /agents/:id/portfolio; strategy presets momentum|sniper|portfolio|launcher. Swaps (non-custodial): POST /swap/quote, POST /swap/build (unsigned tx, caller signs). Market: GET /market/price|trending|search. Automations: POST/GET /automations, DELETE /automations/:id (price_trigger or schedule cron, delivers instruction to agent). Perps: GET /perps/quote, GET /agents/:id/perps/positions, POST /agents/:id/perps/open (leverage 1..10), POST /agents/:id/perps/close. Treasury: POST/GET/PATCH /agents/:id/treasury (409 TREASURY_LOCKED while running), POST /agents/:id/treasury/desk/rearm, GET /agents/:id/treasury/events, GET /agents/:id/treasury/stats. API keys: cbk_ + 32 hex, printed once, stored SHA-256 hashed. Amounts are decimal strings in human units."
+---
+
+Base URL: `http://host:3001/api/v1`. Every endpoint except `GET /health` requires an `Authorization: Bearer cbk_...` header. Errors return an HTTP status plus:
+
+```json
+{ "error": { "code": "SCREAMING_SNAKE", "message": "human readable" } }
+```
+
+Amounts crossing the API are decimal strings in human units (`"0.5"` ETH). Native ETH is `"eth"`; tokens are `0x`-prefixed checksummed addresses.
+
+## Agents
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/agents` | Create an agent — `{ name, persona?, model?, temperature?, strategy?, skills? }`; creates a dedicated encrypted Base wallet |
+| GET | `/agents` | List agents for the authenticated key |
+| GET | `/agents/:id` | Full agent detail |
+| PATCH | `/agents/:id` | Update any creation field |
+| DELETE | `/agents/:id` | Delete the agent and its message history |
+| POST | `/agents/:id/start` | Set status `running` |
+| POST | `/agents/:id/stop` | Set status `stopped` |
+| POST | `/agents/:id/messages` | `{ message }` — one LLM turn with tool-calling; returns `{ content, toolCalls }` |
+| GET | `/agents/:id/messages?limit=50` | Message history |
+| GET | `/agents/:id/portfolio` | Every token balance in the agent's wallet with USD values |
+
+`strategy` is one of `momentum`, `sniper`, `portfolio`, `launcher` — presets that fill `skills` and `persona` when omitted. `skills` is a subset of `defi-trading`, `token-launch`, `portfolio`, `market-intel` (plus `perps`, which no preset includes).
+
+```ts
+interface Agent {
+  id: string;                 // uuid
+  name: string;
+  status: "running" | "stopped";
+  walletAddress: string;
+  skills: string[];
+  strategy: string | null;
+  model: string;
+  persona: string | null;
+  temperature: number;
+  createdAt: string;
+  updatedAt: string;
+}
+```
+
+## Swaps (non-custodial)
+
+The platform never holds third-party keys: it quotes and builds, the caller signs and broadcasts.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/swap/quote` | `{ sellToken, buyToken, sellAmount, slippageBps? }` → best aggregated route and expected output |
+| POST | `/swap/build` | `{ taker, ... }` → `{ to, data, value, quote }` — unsigned transaction for the taker to sign |
+
+## Market
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/market/price?token=0x..|eth` | Current USD price |
+| GET | `/market/trending?limit=10` | Trending Base tokens by momentum |
+| GET | `/market/search?q=...` | Search Base DEX pairs by name or symbol |
+
+## Automations
+
+Price triggers and cron schedules that deliver a natural-language `instruction` to an agent when they fire, running a full tool-calling turn.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/automations` | `{ agentId, type: "price_trigger" \| "schedule", config, instruction }` |
+| GET | `/automations?agentId=` | List automations for an agent |
+| DELETE | `/automations/:id` | Delete an automation |
+
+`price_trigger` config: `{ token, direction: "above" | "below", priceUsd }`. `schedule` config: `{ cron }` (5-field cron).
+
+## Perps
+
+Leveraged perps on Avantis (Base mainnet), USDC collateral, ETH/BTC/SOL, hard **10x platform clamp** at every surface. For hosted agents the `perps` skill is **default-off** — explicit owner opt-in. Quotes expose the same fail-closed signal readout the [treasury desk](/engine/desk) uses.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/perps/quote?market=ETH` | `{ market, markPriceUsd, skew, signal }` — venue metadata, live mark, OI skew, signal readout |
+| GET | `/agents/:id/perps/positions` | Open positions, PnL net of rollover fees |
+| POST | `/agents/:id/perps/open` | `{ market, side, collateralUsdc, leverage (1..10), stopLoss?, takeProfit? }` |
+| POST | `/agents/:id/perps/close` | `{ market, side, reducePct? }` — full close or partial reduce (`404 NO_POSITION`) |
+
+## Treasury
+
+The deterministic rulebook engine documented in [Treasury engine](/engine/rules). Rules are locked while the agent runs.
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| POST | `/agents/:id/treasury` | `{ tokenAddress, rules? }` — attach, activate, and lock (`409 TREASURY_EXISTS` if configured) |
+| GET | `/agents/:id/treasury` | Rules and lock state |
+| PATCH | `/agents/:id/treasury` | `{ rules }` — `409 TREASURY_LOCKED` while the agent runs |
+| POST | `/agents/:id/treasury/desk/rearm` | Re-arm a halted desk (`409 AGENT_RUNNING` unless stopped; `409 DESK_NOT_HALTED`) |
+| GET | `/agents/:id/treasury/events?limit=100` | The [append-only ledger](/engine/ledger) |
+| GET | `/agents/:id/treasury/stats` | Verifiable totals — fees, buybacks, burns, desk PnL, buckets |
+
+## Misc
+
+- `GET /health` → `{ ok: true, version }` — no auth.
+- API keys are minted server-side (`pnpm --filter @clawbase/api create-key [label]`), printed once as `cbk_` + 32 hex chars, and stored SHA-256-hashed.

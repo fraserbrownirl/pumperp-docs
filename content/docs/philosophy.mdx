@@ -1,53 +1,39 @@
 ---
 title: Philosophy
-description: "The Fission flywheel on Base — fees as engine fuel, not creator cash."
-llmDescription: "Philosophical thesis for pumperp as a Base fork of Fission. Creators forgo direct LP fee cash in exchange for automated perp amplification and deflationary buyback of their token from desk profits. Contrasts vanilla Clanker tokens (no built-in value loop) with the Fission model where protocol takes fee flow and returns upside via burns. Covers one-step Clanker deploy vs Solana two-step Pump.fun+register, USDC fee rails, PUM network effect (5% tithe on every launch), and honest leverage/liquidation tradeoffs."
+description: Why launched tokens need a machine-enforced mandate — the exit-liquidity problem and pumperp's answer to it.
+llmDescription: "pumperp's thesis: buyers of newly launched tokens are structurally exit liquidity because LP fees flow to the launcher, so every token is presumed extractive. pumperp binds a token's fee revenue to the token's own value: each launch gets an agent with a fee-funded treasury whose profits buy back and burn the token, governed by a public compiled charter. One deterministic engine moves all money; the LLM owns voice and proposals only. Primary user: token creators seeking credible launches; secondary: buyers who get a machine-enforced mandate and a public track record."
 ---
 
-Regular Clanker tokens have no built-in value mechanism beyond speculation. **pumperp applies the Fission model on Base**: creator LP fees do not sit in a wallet waiting to be dumped — they enter an autonomous engine whose outputs are **perp desk capital**, **PUM buyback & burn**, **DIEM endowment**, and (optionally) **direct creator USDC** — with the creator's long-term upside coming from **buyback & burn of their own token** when the desk profits.
+## The problem
 
-## Fission inverted for Base
+People who buy newly launched tokens are structurally the exit liquidity. LP fees flow to the launcher, so every token is presumed extractive and drifts to zero. Nothing binds a token's fee revenue to the token's own value — a creator's promise to "do something for holders" is unenforceable, and the market prices it accordingly.
 
-| Fission (Solana) | pumperp (Base) |
-| --- | --- |
-| Pump.fun launch + separate registration | **One-step** Clanker deploy with fee recipients baked in |
-| SOL creator fees | **USDC** LP fees (Clanker v4 USDC pool) |
-| Jupiter Perps | **Avantis** perps (USDC collateral) |
-| Fixed 70% perps / 30% FISSION burn | **5% PUM** fixed + configurable **DIEM / perp-agent / creator** split |
-| Per-token Jupiter positions | **Per-token Avantis desks** (agent picks market/side at open) |
+## The answer
 
-The *invariant* is the same: **fees → engine → amplified upside via burns**, not fee extraction by a team.
+Every token launched through pumperp gets its own agent with a **fee-funded autonomous treasury whose profits buy back and burn the token**. Launched tokens appreciate to the extent the agentic trading system succeeds — the claim is falsifiable, and every number behind it is ledgered.
 
-## Why not cash fees?
+Three design commitments make that credible rather than just another promise:
 
-Pump.fun and Clanker creators historically treat LP fees as income. That creates a persistent sell pressure narrative: "the dev is farming fees."
+### 1. The charter: promises become policy
 
-Fission reframes the bargain:
+Creator intent is expressed in natural language at launch and **compiled** into three visible artifacts: a clamped engine config, an agent persona, and a public mandate buyers can read. The engine enforces the config; the mandate documents exactly what the treasury will and won't do. Amendments go through a public, delayed, versioned flow — a silent edit is a rug with extra steps, so silent edits don't exist. See [Charter](/charter).
 
-1. **Route fees to the protocol engine** instead of your EOA.
-2. **Accept that most fees fund perp collateral** — high leverage can multiply returns *or* get liquidated.
-3. **Capture upside when the desk wins** — profits swap into your token and burn, shrinking supply.
+### 2. One deterministic engine moves all money
 
-pumperp adds Base-native refinements: **USDC-denominated fees** (cleaner accounting than WETH), **Clanker dynamic fee tiers** (1–5%), and a **PUM tithe** so every launch strengthens the protocol token.
+A single shared engine claims fees, executes buybacks and burns, and runs the leveraged desk for every token, within the clamps of each token's charter. The LLM never touches funds: anything it authors is a proposal that deterministic code validates against the charter before any transaction. If inference disappears entirely, treasuries keep claiming, trading within clamps, and burning — only the personality goes quiet. See [Treasury engine](/engine/rules).
 
-## The flywheel
+### 3. The agent earns its own mind
 
-```
-Trading volume → LP fees → claim → split
-                                      ├─→ perp desk (leveraged exposure)
-                                      ├─→ PUM burn (protocol token)
-                                      ├─→ DIEM stake (intelligence endowment)
-                                      └─→ creator USDC (optional cash leg)
+A fixed launch fee funds the platform's centralized genesis brain that compiles charters. After that, each agent's inference is funded by its own token's fee flow, accreting a staked DIEM endowment that yields a recurring inference allowance. Agents whose tokens generate fees earn more mind; dead tokens' agents go quiet at zero platform cost. See [Inference](/agents/inference).
 
-Desk profit → USDC → swap → creator token → burn
-```
+## Who it's for
 
-Each enrolled token is a small contributor to **PUM** (via the 5% tithe) and a beneficiary of its **own** desk's success.
+**Token creators** are hiring pumperp to make their launch credible and alive: a token that provably works for its holders instead of marking them as exit liquidity.
 
-## Zero trust, not zero risk
+**Buyers and holders** get a machine-enforced mandate and a public agent track record instead of a promise: the charter, its amendment history, and the append-only treasury ledger with tx hashes.
 
-The engine runs from an open-source backend signed by a **protocol wallet**. Fee claims, Avantis txs, and burns are verifiable on Basescan. There is no multisig treasury to negotiate with — and no guarantee of profit. High leverage means **liquidation is a first-class outcome**, not an edge case.
+## What pumperp is not
 
-## Who this is for
-
-Creators who want a **narrative and mechanism** beyond "another memecoin": perpetual-backed tokens with transparent, autonomous fee routing. Not for users who need predictable cash yield from LP fees.
+- **Not a single flagship token.** pumperp is a launch engine — the mechanism applies to every token launched through it.
+- **Not creator-authored trading code.** Creators express intent; the compiled config stays inside platform clamps. No custom code touches the money loop.
+- **Not multichain.** Base only, until the flywheel is proven.

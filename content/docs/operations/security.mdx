@@ -1,141 +1,39 @@
 ---
 title: Security & risk
-description: Audit status, AI-assisted contract review, secrets handling, and user-facing risk disclosure.
-llmDescription: "pumperp security posture. Open source experimental not formally audited by a third-party firm. Uses github.com/38d3b7/audit EVM audit skill suite (24 domains 650+ checklist items) on Solidity contracts especially ProtocolRegistry.sol. Others can clone and run same skill or use Code4rena Sherlock Immunefi professional audits. Required secret PROTOCOL_PRIVATE_KEY. Optional VENICE_API_KEY PINATA_JWT NEYNAR_API_KEY. ProtocolRegistry Ownable. Hot wallet backend TypeScript not covered by evm-audit skills. High leverage liquidation."
+description: Key custody, the non-custodial boundary, leverage risk, and what the clamps do and don't protect against.
+llmDescription: "pumperp security model: private keys generated locally, AES-256-GCM encrypted under CLAWBASE_MASTER_KEY, stored in SQLite; never logged or returned after import/create; master key loss = unrecoverable wallets. Non-custodial swap flow returns unsigned transactions — the platform never holds third-party keys. Leverage risk: Avantis desks up to 10x platform max, liquidation is real; defenses are fail-closed signals, drawdown reduce, persistent circuit breaker with explicit ledgered re-arm, net-of-rollover profit accounting. LLM boundary: propose/validate — deterministic code validates all LLM output against charter clamps before any transaction. Perps skill default-off for hosted agents. The system is experimental and unaudited; charters clamp behavior but do not eliminate market risk; tokens can still go to zero."
 ---
 
-## Audit status
+## Key custody
 
-The pumperp codebase is **open source** and has **not received a formal third-party audit** (no Code4rena contest, no paid firm sign-off). Smart contract surface is intentionally minimal (`ProtocolRegistry.sol` — enroll/pause/resume). The majority of funds flow through Clanker, Avantis, and Uniswap infrastructure, which carry their own risk profiles.
+- Private keys are **generated locally** and stored AES-256-GCM encrypted under `CLAWBASE_MASTER_KEY`. They are never logged and never returned after import or creation.
+- Losing the master key makes the wallets **unrecoverable**. There is no reset path — that is the design.
+- For local MCP usage, keys live on your machine in your own SQLite file; the platform never sees them.
 
-Review before deploying capital:
+## The non-custodial boundary
 
-- [github.com/fraserbrown/pumperp](https://github.com/fraserbrown/pumperp)
-- Onchain txs from the protocol wallet on Basescan
+The platform's swap-building flow (`POST /swap/build`) returns **unsigned transactions** — the caller signs and broadcasts. Nothing server-side ever holds third-party keys. Hosted agents are the exception by construction: each has its own platform-managed encrypted wallet, which is exactly what the charter and clamps exist to constrain.
 
-**Agent-assisted review is not a formal audit.** It helps catch known vulnerability patterns early; it does not guarantee correctness, economic safety, or absence of bugs in the TypeScript engine or external integrations.
+## Leverage risk
 
-## AI-assisted contract review
+The desk trades Avantis perps at up to the **10x platform maximum**. Liquidation is real. The defenses are layered but not magic:
 
-We run recurring security review on our **Solidity contracts** using the open **[audit](https://github.com/38d3b7/audit)** skill suite — a vendored, extended fork of [austintgriffith/evm-audit-skills](https://github.com/austintgriffith/evm-audit-skills) with **24 specialized domains** and **650+ checklist items** designed for AI agents (Cursor, Claude Code, etc.).
+- **Fail-closed signal gate** — no entry without momentum, volatility, oracle-confidence, and OI-skew clearance.
+- **Drawdown ladder** — partial reduce at `maxDrawdownPct`, close-and-halt at `circuitBreakerPct`.
+- **Persistent circuit breaker** — a halted desk stays halted across restarts until a deliberate, ledgered [re-arm](/engine/desk#circuit-breaker).
+- **Conservative profit accounting** — take-profit on net-of-rollover PnL; realized profit counts only USDC actually returned minus prorated principal.
 
-| | |
-| --- | --- |
-| **Repository** | [github.com/38d3b7/audit](https://github.com/38d3b7/audit) |
-| **Entry point** | Root [`SKILL.md`](https://github.com/38d3b7/audit/blob/main/SKILL.md) → [`evm-audit-master/SKILL.md`](https://github.com/38d3b7/audit/blob/main/evm-audit-master/SKILL.md) |
-| **Methodology** | Recon → select domain skills → parallel checklist agents → synthesize `AUDIT-REPORT.md` → file issues for Medium+ |
+None of this eliminates market risk. A desk can lose the fees deployed to it; the ledger will show it either way.
 
-### What we audit with it
+## The LLM boundary
 
-pumperp’s onchain footprint is small, so the relevant skills are typically:
+Anything LLM-authored is a proposal validated by deterministic code against the charter's [clamps](/charter/clamps) before any transaction. Prompt injection against a persona can, at worst, produce a rejected proposal or bad prose — not an unclamped trade. The `perps` skill is **default-off** for hosted agents; no strategy preset includes it.
 
-| Skill | Why |
-| --- | --- |
-| `evm-audit-general` | Always — cross-cutting EVM footguns |
-| `evm-audit-access-control` | `ProtocolRegistry` is `Ownable` — enroll/pause/resume |
-| `evm-audit-precision-math` | Leverage / numeric fields in registry config |
-| `evm-audit-chain-specific` | Deployed on **Base** — L2 assumptions |
-| `evm-audit-dos` | Unbounded `enrolledTokens` iteration if extended |
+## What charters do and don't protect
 
-We point the agent at `contracts/src/ProtocolRegistry.sol` (and tests under `contracts/test/`) when contracts change. Findings are triaged like any other issue — fix, defer, or accept with documented rationale.
+- The charter **guarantees process**: fees route as published, amendments are public and delayed, immutable floors hold, every action is ledgered.
+- The charter **does not guarantee outcome**: tokens can still go to zero. The claim is narrower and honest — the treasury will verifiably do what the mandate says, and the record will show whether that helped.
 
-### What it does *not* cover
+## Status
 
-The audit skills target **EVM smart contracts**. They do **not** systematically review:
-
-- The **TypeScript engine** (`backend/src/workers/`, `state.ts`, hot-wallet automation)
-- **Clanker / Avantis / Uniswap** integrations (third-party contracts and APIs)
-- **Operational security** (key management, RPC trust, Venice/Pinata/Neynar keys)
-- **Economic / MEV** behavior of live desk and buyback loops
-
-Treat backend and ops as separate review surfaces. For contract-adjacent flows (swaps, burns, fee claims), also read [Security patterns](https://ethskills.com/security/SKILL.md) and manual-test critical paths.
-
-### Run the same review yourself
-
-Anyone can reproduce or extend what we do:
-
-```bash
-git clone https://github.com/38d3b7/audit.git
-```
-
-Then, in an agent session (Cursor, Claude Code, etc.):
-
-1. Add the repo as a skill/plugin, or reference `audit/evm-audit-master/SKILL.md` directly.
-2. Point at the code under review, e.g. `https://github.com/fraserbrown/pumperp/blob/main/contracts/src/ProtocolRegistry.sol`.
-3. Follow the master routing table to load domain checklists.
-4. Walk checklists and produce findings in the [standard format](https://github.com/38d3b7/audit/blob/main/evm-audit-master/SKILL.md#standard-finding-format).
-
-Example invocation (from the skill README):
-
-```
-Audit this contract and file issues: https://github.com/fraserbrown/pumperp/blob/main/contracts/src/ProtocolRegistry.sol
-Checklists: ./evm-audit-master/SKILL.md
-```
-
-### Stronger approaches (recommended for serious capital)
-
-The audit skill is a **cheap, repeatable first pass**. For production deployments or large TVL, prefer or combine with:
-
-| Approach | When |
-| --- | --- |
-| **Professional audit firm** | Pre-mainnet or before significant TVL — human experts, liability, report |
-| **Public contest** ([Code4rena](https://code4rena.com/), [Sherlock](https://audits.sherlock.xyz/), [Cantina](https://cantina.xyz/)) | Incentivized whitehats, broad coverage |
-| **Bug bounty** ([Immunefi](https://immunefi.com/)) | Ongoing disclosure after launch |
-| **Manual review + invariant tests** | Foundry `forge test`, property tests, fork tests against Base |
-| **Other agent skills** | e.g. [ethskills audit](https://ethskills.com/audit/SKILL.md) for defensive patterns; fork or extend `38d3b7/audit` with your own checklists |
-
-We encourage contributors and fork operators to run **`38d3b7/audit`** (or better) on any contract changes **before** relying on pumperp with real funds — and to share findings via GitHub issues on the main repo.
-
-## Secrets
-
-Only secrets that the **running engine actually reads** belong here. Ignore dead placeholders in `config.ts` / `.env.example` that nothing imports.
-
-| Secret | Required | Purpose |
-| --- | --- | --- |
-| `PROTOCOL_PRIVATE_KEY` | **Yes** | Signs Clanker deploys, fee claims, Avantis txs, Uniswap swaps, burns |
-| `VENICE_API_KEY` | Optional | Venice LLM for per-token desk agent (`decideDeskEntry`) |
-| `PINATA_JWT` | Optional | Pin creator token images to IPFS at launch |
-| `NEYNAR_API_KEY` | Optional | Farcaster mini-app / social features |
-
-**Not used in production code paths** (safe to leave empty):
-
-- `CLANKER_API_KEY` — Clanker v4 deploy goes through **onchain** `clanker-sdk` + protocol wallet; no HTTP API key
-- `ONEINCH_API_KEY` — buybacks route **USDC → WETH (Uniswap v3) → token (Uniswap v4)** in `uniswap.ts`; 1inch only appears in an old recon script
-
-Use `.env` locally; use host secrets in production. Never commit `.env`.
-
-## Contract admin
-
-`ProtocolRegistry` is **`Ownable`**:
-
-- Only owner can `enroll`, `pause`, `resume`
-- Compromised owner key can pause tokens or enroll malicious entries
-
-Operational key hygiene: separate deployer vs day-to-day if scaling ops.
-
-## Engine wallet
-
-Single hot wallet model:
-
-- Holds USDC for Avantis collateral and swap paths
-- Holds ETH for gas (and WETH wrap when legacy buyback accumulators drain)
-- Fully automated — no human approval per tx
-
-Monitor balances and unexpected outflows.
-
-## User-facing risks
-
-Disclose clearly (see pumperp.com risk section):
-
-- **Leverage up to 75×** — rapid liquidation
-- **No profit guarantee** — desk losses are real
-- **Speculative tokens** — Clanker launches are high risk
-- **Not financial advice**
-
-## Reporting
-
-For vulnerabilities in the main app repo, follow `SECURITY.md` there when published. Do not disclose exploit details publicly before a fix window.
-
-## Docs integrity
-
-Documentation must match **`pumperp` implementation**, not the historical GMX plan doc or Fission Solana README. When code and docs diverge, **code wins**.
+The system is **experimental and unaudited**. Use testnet (`CLAWBASE_NETWORK=base-sepolia`) first, size mainnet exposure accordingly, and read the [ledger](/engine/ledger) — it exists so you don't have to trust anyone's summary, including ours.

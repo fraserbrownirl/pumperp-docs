@@ -1,0 +1,61 @@
+---
+title: MCP quickstart
+description: Drive the platform from Claude, Cursor, or any MCP client — install, configure, and environment variables.
+llmDescription: "pumperp MCP quickstart: the platform ships as the npm package @clawbase/agents (npx, no install). Add to Claude Desktop (~/Library/Application Support/Claude/claude_desktop_config.json) or Cursor (.cursor/mcp.json) with env CLAWBASE_MASTER_KEY (required, 32-byte hex from openssl rand -hex 32, AES-256-GCM wallet encryption). Optional env: BASE_RPC_URL (default https://mainnet.base.org), BASE_SEPOLIA_RPC_URL, CLAWBASE_NETWORK (base | base-sepolia), CLAWBASE_DB_PATH (default ~/.clawbase/clawbase.sqlite), CLAWBASE_API_URL + CLAWBASE_API_KEY (cbk_ key, required for hosted agent_*, treasury_*, charter_* tools). Local tools (wallets, launches, swaps, market intel, perps) run entirely on your machine; keys never leave it."
+---
+
+The platform ships as an npm package that any MCP client can run directly — no installation step. Your AI agent gains Base wallets, Clanker launches, swaps, perps, market data, and (pointed at a platform instance) hosted agents, treasuries, and charters.
+
+<Callout title="Package naming">
+  The packages currently publish under the `@clawbase` scope with `CLAWBASE_*` environment
+  variables — those are the real, working identifiers used throughout these docs.
+</Callout>
+
+## Claude Desktop
+
+Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or the equivalent on your OS:
+
+```json
+{
+  "mcpServers": {
+    "pumperp": {
+      "command": "npx",
+      "args": ["@clawbase/agents"],
+      "env": {
+        "CLAWBASE_MASTER_KEY": "<run: openssl rand -hex 32>"
+      }
+    }
+  }
+}
+```
+
+## Cursor
+
+Open **Cursor Settings → MCP** and add the same `mcpServers` block, or create `.cursor/mcp.json` at your project root with the same contents.
+
+## Environment variables
+
+Only `CLAWBASE_MASTER_KEY` is required. Everything else has sensible defaults.
+
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `CLAWBASE_MASTER_KEY` | yes | — | 32-byte hex key for AES-256-GCM wallet encryption. Generate: `openssl rand -hex 32` |
+| `BASE_RPC_URL` | no | `https://mainnet.base.org` | Base mainnet RPC; bring your own for better rate limits |
+| `BASE_SEPOLIA_RPC_URL` | no | `https://sepolia.base.org` | Base Sepolia RPC for testnet |
+| `CLAWBASE_NETWORK` | no | `base` | `base` (mainnet) or `base-sepolia` (testnet) |
+| `CLAWBASE_DB_PATH` | no | `~/.clawbase/clawbase.sqlite` | SQLite path for encrypted wallet storage |
+| `CLAWBASE_API_URL` | no | — | Platform instance URL; required for hosted `agent_*`, `treasury_*`, `charter_*` tools |
+| `CLAWBASE_API_KEY` | no | — | `cbk_`-prefixed platform API key |
+
+## Local vs hosted tools
+
+- **Local tools** — wallets, token launches, swaps, market intelligence, perps — run entirely on your machine. Keys are generated locally, encrypted under your master key, and never leave it. Lose the master key and the wallets are unrecoverable.
+- **Hosted tools** — `agent_*`, `treasury_*`, `charter_*` — talk to a platform instance and need `CLAWBASE_API_URL` + `CLAWBASE_API_KEY`. See the [API reference](/platform/api) for what runs behind them.
+
+## Conventions your agent will meet
+
+- Amounts crossing the tool boundary are **decimal strings in human units** (`"0.5"` means half an ETH).
+- Native ETH is represented as `"eth"`; tokens are `0x`-prefixed checksummed addresses.
+- Errors carry a `SCREAMING_SNAKE` code and a message.
+
+Continue to the [tools reference](/platform/tools) for every tool, grouped by skill.

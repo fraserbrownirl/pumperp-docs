@@ -1,0 +1,63 @@
+---
+title: TypeScript SDK
+description: The typed HTTP client for the platform API — install, quickstart, and method reference.
+llmDescription: "pumperp TypeScript SDK: npm install @clawbase/sdk. ClawbaseClient({ baseUrl, apiKey }) is a typed HTTP client mirroring the REST contract with response shapes inferred from the shared core types. Methods: createAgent, startAgent, stopAgent, sendMessage, getMessages, getPortfolio, getSwapQuote, buildSwapTx, getPrice, getTrending, searchTokens, createAutomation, deleteAutomation. All methods throw ClawbaseError (code + message) on non-2xx. Local dev: run the platform API with pnpm --filter @clawbase/api dev, mint a key with create-key, set CLAWBASE_API_URL and CLAWBASE_API_KEY."
+---
+
+`@clawbase/sdk` is a typed HTTP client for the [platform API](/platform/api). It mirrors the REST contract one-to-one and infers all response shapes from the platform's shared core types — if it compiles, the shapes match the server.
+
+## Install
+
+```bash
+npm install @clawbase/sdk
+```
+
+## Quickstart
+
+```ts
+import { ClawbaseClient } from "@clawbase/sdk";
+
+const client = new ClawbaseClient({
+  baseUrl: "http://localhost:3001/api/v1",
+  apiKey: process.env.CLAWBASE_API_KEY!,
+});
+
+// Create an agent with the sniper strategy preset
+const agent = await client.createAgent({
+  name: "Alpha Hunter",
+  strategy: "sniper",
+});
+
+// Start autonomous execution
+await client.startAgent(agent.id);
+
+// Chat with the agent — it plans and executes on-chain
+const { content } = await client.sendMessage(
+  agent.id,
+  "Check trending tokens and buy the top one with 0.05 ETH"
+);
+console.log(content);
+```
+
+## Method reference
+
+Every platform endpoint is a typed method:
+
+| Method | Endpoint |
+| --- | --- |
+| `createAgent` / `startAgent` / `stopAgent` | `POST /agents`, `/agents/:id/start`, `/agents/:id/stop` |
+| `sendMessage` / `getMessages` | `POST` / `GET /agents/:id/messages` |
+| `getPortfolio` | `GET /agents/:id/portfolio` |
+| `getSwapQuote` / `buildSwapTx` | `POST /swap/quote`, `POST /swap/build` |
+| `getPrice` / `getTrending` / `searchTokens` | `GET /market/*` |
+| `createAutomation` / `deleteAutomation` | `POST` / `DELETE /automations` |
+
+All methods throw a `ClawbaseError` — carrying the server's `code` and `message` — on any non-2xx response.
+
+## Running against a local platform
+
+1. Start the platform API: `pnpm --filter @clawbase/api dev`
+2. Mint a key (printed once): `pnpm --filter @clawbase/api create-key dev`
+3. Point the client at it: `baseUrl: "http://localhost:3001/api/v1"` with the printed `cbk_` key.
+
+See [Deployment](/operations/deployment) for the full environment reference.

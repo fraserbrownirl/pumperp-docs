@@ -1,0 +1,43 @@
+---
+title: Charter
+description: The core innovation — creator intent compiled into three visible artifacts that bind the token's treasury.
+llmDescription: "The pumperp charter: at launch the creator expresses intent in natural-language chat (not a form) with the platform's genesis brain, which compiles it into three artifacts bound to the token: (1) engine config — deterministic parameters (fee splits, desk allocation, leverage band, markets, burn cadence) clamped by platform limits; (2) persona — the agent's voice for narration and proposals; (3) public mandate — a human-readable prospectus published with the token, enforced by the engine. Silent creators get the default charter: buyback-only, 80/20 buyback/reserve, no desk, no burn. Charters are versioned; every version and its transcript is public. MCP tools: charter_chat, charter_default, charter_launch, charter_status, charter_amend."
+---
+
+At launch, the creator expresses intent in natural language through a chat with the platform — not a form. The platform **compiles** that intent into three artifacts bound to the token, all visible to the creator before launch and to everyone after:
+
+## The three artifacts
+
+### 1. Engine config
+
+Deterministic parameters — fee splits, desk allocation, leverage band, markets, burn policy — derived from intent and **clamped** by platform-enforced limits. This is what the [treasury engine](/engine/rules) actually executes. Compilation cannot produce a config outside the [clamps](/charter/clamps), no matter what was asked for.
+
+### 2. Persona
+
+The agent's voice: how it narrates its ledger, posts, and frames trade proposals. Persona shapes communication only — it has no access to the money loop.
+
+### 3. Public mandate
+
+A human-readable prospectus published with the token. Buyers read exactly what the treasury will and won't do; the engine enforces it. The mandate plus the ledger is the token's falsifiable public record.
+
+## The default charter
+
+A creator who says nothing gets the default: **buyback-only** — 80% of claimed fees to buybacks, 20% to reserve, no desk, no burns. The `charter_default` tool accepts it without a chat.
+
+## Compilation, not configuration
+
+The chat runs against the platform's [genesis brain](/agents/inference) — a strong centralized model funded by the flat launch fee. Each turn of `charter_chat` produces a compiled draft validated against the clamps, so the creator sees the exact machine consequence of their words before anything launches. What launches is the compiled config, not the conversation.
+
+## Versioning
+
+Charter v1 activates at launch. Every subsequent change is a new public version with its transcript attached, taking effect only after a delay — see [Amendments](/charter/amendments). Silent edits are impossible by construction.
+
+## Tools
+
+| Tool | Purpose |
+| --- | --- |
+| `charter_chat` | One turn of genesis chat; returns the compiled draft with validation status |
+| `charter_default` | Accept the default buyback-only charter without a chat |
+| `charter_launch` | Launch the token from a compiled draft; binds and locks the treasury |
+| `charter_status` | Active version, pending amendment with its effective time, working draft |
+| `charter_amend` | One turn of amendment chat against the active charter |

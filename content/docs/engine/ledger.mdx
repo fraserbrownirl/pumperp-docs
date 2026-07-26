@@ -1,0 +1,78 @@
+---
+title: Ledger
+description: The append-only treasury ledger and verifiable stats — every claim, buyback, burn, desk action, halt, and skip.
+llmDescription: "pumperp treasury ledger: append-only SQLite record of every engine action per agent. Event types: fee_claim, buyback, burn, desk_fund, desk_open, desk_increase, desk_reduce, desk_close, desk_halt, desk_rearm, skip, config. Each event carries txHash, ethAmount, tokenAmount, usdcAmount, pnlUsdc, and a note including realized swap rates. Read via GET /agents/:id/treasury/events (limit param) and GET /agents/:id/treasury/stats. TreasuryStats: totalFeesClaimedEth/Token, buybacks (count, ethSpent, usdcSpent, tokensAcquired, pctOfSupply), burns (count, tokensBurned, pctOfSupplyBurned), desk (enabled, state, fundedUsdc, deployedUsdc, tradeCount, realizedPnlUsdc, buckets), claimable, walletWeth, netEthPosition, eventCount. No in-memory accounting — the ledger survives restarts; it is the token's public track record."
+---
+
+Every action the engine takes — and every action it deliberately skips — is written to an append-only ledger with transaction hashes and realized swap rates. There is **no in-memory accounting**: the ledger lives in SQLite and survives restarts, so the numbers a holder audits are the numbers the engine ran on.
+
+## Event types
+
+| Type | Meaning |
+| --- | --- |
+| `fee_claim` | LP fees claimed from the Clanker fee locker |
+| `buyback` | Bucketed WETH (or desk-profit USDC) swapped into the agent's token |
+| `burn` | Tokens transferred to the dead address |
+| `desk_fund` | Desk WETH bucket converted to USDC |
+| `desk_open` / `desk_increase` | Position opened or increased on Avantis |
+| `desk_reduce` | Partial reduce — drawdown rule or take-profit |
+| `desk_close` | Position fully closed |
+| `desk_halt` | Circuit breaker fired; desk halted persistently |
+| `desk_rearm` | Explicit, deliberate re-arm of a halted desk |
+| `skip` | Engine chose not to act, with the reason recorded |
+| `config` | Rulebook attached or rebound |
+
+```ts
+interface TreasuryEvent {
+  id: string;
+  agentId: string;
+  type: "fee_claim" | "buyback" | "burn" | "desk_fund" | "desk_open" | "desk_increase"
+      | "desk_reduce" | "desk_close" | "desk_halt" | "desk_rearm" | "skip" | "config";
+  txHash: string | null;
+  ethAmount: number | null;
+  tokenAmount: number | null;
+  usdcAmount: number | null;
+  pnlUsdc: number | null;
+  note: string | null;      // includes realized swap rates for auditability
+  createdAt: string;
+}
+```
+
+`skip` events matter as much as action events: a treasury that did nothing this pass says why — below claim threshold, signal gate closed, desk halted — so absence of activity is auditable too.
+
+## Stats
+
+`GET /agents/:id/treasury/stats` aggregates the ledger into the token's verifiable track record:
+
+```ts
+interface TreasuryStats {
+  agentId: string;
+  tokenAddress: string;
+  token: { name: string; symbol: string; totalSupply: string } | null;
+  totalFeesClaimedEth: number;
+  totalFeesClaimedToken: number;
+  buybacks: { count: number; ethSpent: number; usdcSpent: number; tokensAcquired: number; pctOfSupply: number | null };
+  burns: { count: number; tokensBurned: number; pctOfSupplyBurned: number | null };
+  desk: {
+    enabled: boolean;
+    state: DeskState;
+    fundedUsdc: number;       // USDC produced by desk funding swaps
+    deployedUsdc: number;     // collateral deployed into positions
+    tradeCount: number;
+    realizedPnlUsdc: number;  // net realized profit attributed by the engine
+    buckets: { buybackEth: number; deskEth: number; deskUsdc: number };
+  };
+  claimable: { wethAmount: string; tokenAmount: string } | null;
+  walletWeth: string | null;
+  netEthPosition: number;   // fees claimed (WETH) minus WETH spent on buybacks
+  eventCount: number;
+}
+```
+
+These are the numbers behind the platform's core claims: **fee flow returned to holders** (share of claimed fees ending in buybacks and burns) and **desk PnL vs fees deployed** (whether the trading leg is additive or a leak).
+
+## Reading the ledger
+
+- **REST** — `GET /agents/:id/treasury/events?limit=100` and `GET /agents/:id/treasury/stats`; see the [API reference](/platform/api#treasury).
+- **MCP** — `treasury_status` returns stats plus the recent event ledger in one call.
+- **The agent itself** — [self-learning](/agents/inference#self-learning) is defined as the agent introspecting over this ledger; its narration cites the same record holders read.
