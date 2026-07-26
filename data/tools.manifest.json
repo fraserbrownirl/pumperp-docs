@@ -1,0 +1,104 @@
+{
+  "name": "@clawbase/agents",
+  "description": "ClawBase MCP server — give your AI an agent that trades, earns & ships on Base.",
+  "skills": [
+    {
+      "id": "wallet",
+      "name": "Wallets",
+      "kind": "toggleable",
+      "description": "Create and manage non-custodial Base wallets. Keys are generated locally and encrypted at rest — ClawBase never sees them.",
+      "tools": [
+        { "name": "wallet_create", "description": "Generate a new Base wallet with an optional label. The private key is encrypted with your master key and stored locally." },
+        { "name": "wallet_import", "description": "Import an existing private key as a managed wallet." },
+        { "name": "wallet_list", "description": "List all managed wallets with addresses and labels." },
+        { "name": "wallet_balance", "description": "Get ETH and ERC-20 balances for a wallet, with USD values." },
+        { "name": "wallet_transfer", "description": "Send ETH or any ERC-20 from a managed wallet to another address." }
+      ]
+    },
+    {
+      "id": "token-launch",
+      "name": "Token Launch",
+      "kind": "toggleable",
+      "description": "Launch ERC-20 tokens on Base via Clanker v4 — instant Uniswap v4 liquidity, optional vesting vault and dev buy, and LP fee rewards paid to the creator.",
+      "tools": [
+        { "name": "launch_token", "description": "Deploy a new token on Base through the Clanker v4 factory: name, symbol, image, metadata, optional vault vesting and dev buy. Creator earns LP fees." },
+        { "name": "get_launch_status", "description": "Look up an existing Clanker token: supply, admin, metadata, and market data." },
+        { "name": "claim_creator_rewards", "description": "Claim accrued LP fee rewards for a token you launched." },
+        { "name": "claim_vault", "description": "Claim vested tokens from a launch vault once unlocked." }
+      ]
+    },
+    {
+      "id": "defi-trading",
+      "name": "DeFi Trading",
+      "kind": "toggleable",
+      "description": "Swap any token on Base through the KyberSwap aggregator with slippage protection, and track full portfolio value.",
+      "tools": [
+        { "name": "swap_quote", "description": "Get the best aggregated swap route and expected output for a Base token pair." },
+        { "name": "swap_execute", "description": "Execute a swap from a managed wallet: quote, sign, and broadcast in one step." },
+        { "name": "get_price", "description": "Get the current USD price of ETH or any Base token." },
+        { "name": "get_portfolio", "description": "Full portfolio for a wallet: every token balance with USD values and total." }
+      ]
+    },
+    {
+      "id": "market-intel",
+      "name": "Market Intelligence",
+      "kind": "ambient",
+      "description": "Live Base market data: token profiles, trending pairs, and search across DEX liquidity.",
+      "tools": [
+        { "name": "intelligence_market", "description": "Market overview for Base: trending tokens with price, liquidity, and 24h volume." },
+        { "name": "token_info", "description": "Deep profile for a Base token: price, market cap, liquidity, volume, and 24h change." },
+        { "name": "trending_tokens", "description": "The hottest Base tokens right now, ranked by momentum." },
+        { "name": "search_tokens", "description": "Search Base tokens by name or symbol across DEX pairs." }
+      ]
+    },
+    {
+      "id": "perps",
+      "name": "Perps Trading",
+      "kind": "toggleable",
+      "description": "Leveraged perps on Avantis (Base mainnet): ETH, BTC and SOL markets with USDC collateral, guaranteed stops, and a hard 10x platform leverage clamp. Local agents trade with their own keys at their own risk; quotes include the deterministic signal readout (momentum, volatility, oracle confidence, OI skew) so agents can see what the treasury desk engine would see.",
+      "tools": [
+        { "name": "perps_quote", "description": "Market snapshot for a perps pair: venue metadata (max leverage, min position), live Pyth mark price, open-interest skew, the deterministic entry-signal readout, and an optional dry-run of a planned open via the venue tx-builder." },
+        { "name": "perps_open", "description": "Open or increase a leveraged position on Avantis with USDC collateral. Platform max 10x. Supports guaranteed stop-loss and take-profit prices set at open." },
+        { "name": "perps_close", "description": "Close a position fully or reduce it by a fraction. Returns the settlement tx and the position state before closing." },
+        { "name": "perps_positions", "description": "List open perps positions for a wallet across markets, with collateral, leverage, entry/mark/liquidation prices, and unrealized PnL net of rollover fees." }
+      ]
+    },
+    {
+      "id": "treasury",
+      "name": "Treasury Rulebook",
+      "kind": "toggleable",
+      "description": "Give a hosted agent a deterministic treasury: it collects its token's Clanker LP fees on a cadence, executes rule-based buybacks and burns, and can route a fee share to a risk-clamped Avantis perps desk whose profits buy back and burn the agent's own token — locked while running, every action ledgered with tx hashes and realized rates. Requires CLAWBASE_API_URL and CLAWBASE_API_KEY.",
+      "tools": [
+        { "name": "treasury_configure", "description": "Attach a locked treasury rulebook to a hosted agent: its Clanker token, fee-claim cadence and thresholds, buyback/reserve/desk split, burn policy, slippage cap, and desk risk parameters (markets, leverage, drawdown, circuit breaker, take-profit). Rules cannot be changed while the agent runs." },
+        { "name": "treasury_status", "description": "Verifiable treasury report for a hosted agent: fees claimed, buybacks, tokens burned, percent of supply retired, desk state and realized PnL vs fees deployed, capital buckets, and the recent event ledger." },
+        { "name": "treasury_rearm_desk", "description": "Deliberately re-arm a desk halted by its circuit breaker. The halt persists across restarts by design; re-arming requires the agent to be stopped and is recorded in the ledger." }
+      ]
+    },
+    {
+      "id": "charter",
+      "name": "Charter",
+      "kind": "toggleable",
+      "description": "Compile creator intent into a public, versioned charter that binds a hosted agent's treasury engine: chat with the genesis brain, launch the token (flat ETH platform fee, Clanker v4), and file public amendments. Silent edits are impossible by construction — every version and its transcript is published. Requires CLAWBASE_API_URL and CLAWBASE_API_KEY.",
+      "tools": [
+        { "name": "charter_chat", "description": "One turn of genesis charter chat: describe intent in natural language and the genesis brain compiles it into engine config, persona, and a public mandate — validated against platform clamps that cannot be chatted away." },
+        { "name": "charter_default", "description": "Accept the default buyback-only charter (80% buyback / 20% reserve, no desk, no burn) without a chat. The silent-creator path." },
+        { "name": "charter_launch", "description": "Launch the token from a compiled charter draft: pays the flat ETH platform fee from the agent wallet, deploys via Clanker v4, binds and locks the treasury to the charter, activates charter v1, and starts the agent." },
+        { "name": "charter_status", "description": "Current charter state for an agent: active version, pending amendment (with effective time), and the working draft with validation status." },
+        { "name": "charter_amend", "description": "One turn of amendment chat against the active charter. A valid amendment files a new public version with its transcript; it activates after the configured delay and rebinds the treasury rules." }
+      ]
+    },
+    {
+      "id": "agents",
+      "name": "Hosted Agents",
+      "kind": "toggleable",
+      "description": "Create and command autonomous agents on a ClawBase platform instance — each with its own wallet, strategy, and skills. Requires CLAWBASE_API_URL and CLAWBASE_API_KEY.",
+      "tools": [
+        { "name": "agent_create", "description": "Create a hosted agent with a strategy preset (momentum, sniper, portfolio, launcher) and its own Base wallet." },
+        { "name": "agent_start", "description": "Start a hosted agent so it executes its strategy." },
+        { "name": "agent_stop", "description": "Pause a hosted agent." },
+        { "name": "agent_message", "description": "Chat with a hosted agent — instruct it in natural language; it executes on-chain." },
+        { "name": "agent_list", "description": "List your hosted agents with status and wallet addresses." }
+      ]
+    }
+  ]
+}

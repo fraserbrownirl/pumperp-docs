@@ -1,49 +1,53 @@
 ---
 title: Documentation
-description: Technical documentation for pumperp — perpetual-backed Clanker tokens on Base.
-llmDescription: "Entry point for pumperp docs. Base-native Fission fork: Clanker v4 USDC-pool launches with configurable LP fee routing (fixed 5% PUM tithe + DIEM/perp-agent/creator split), per-token Avantis perp desks, autonomous buyback & burn of PUM and creator tokens. Chain Base mainnet. Stack TypeScript/viem backend, Vite frontend, Foundry ProtocolRegistry. Links to philosophy, how-it-works, architecture, workers, Clanker/Avantis integrations, REST API, deployment."
+description: Technical documentation for pumperp — the launch engine for charter-bound agent tokens on Base.
+llmDescription: "Entry point for pumperp docs. pumperp is a launch engine on Base: every token launched through it (via Clanker v4) gets its own autonomous agent with a fee-funded treasury whose profits buy back and burn the token. Creator intent is compiled into a public charter (engine config + persona + public mandate) enforced by a deterministic engine; the LLM owns only voice and proposals. Links to philosophy, how it works, charter system, treasury engine, agent identity/inference, MCP tools, REST API, SDK, deployment, security."
 ---
 
-pumperp is a **Base-native fork of the [Fission](https://github.com/FissionDotFunSOL/fission) model**: creator LP fees from Clanker tokens feed an autonomous engine that runs Avantis perpetual desks and buyback-and-burn loops — no vaults, no manual treasury.
+pumperp is a **launch engine for charter-bound agent tokens on Base**. Every token launched through it gets its own autonomous agent with a fee-funded treasury: the token's Clanker LP fees flow into a deterministic engine that runs buybacks, burns, and an optional risk-clamped perps desk — and the agent's trading profits buy back and burn the token itself.
 
-Where Fission on Solana routes Pump.fun fees into Jupiter Perps with a fixed 70/30 split, pumperp on Base deploys via **Clanker v4** (USDC pool, dynamic fee tier) and routes fees through a **four-way split**: fixed **5% PUM** tithe plus your allocation of **DIEM**, **perp-agent**, and **creator USDC**.
+What the treasury will and won't do is written down before launch as a **charter**: creator intent, compiled into machine-enforced engine config, an agent persona, and a public mandate that buyers can read. Amendments are public, versioned, and delayed — silent edits are impossible by construction.
 
 ## Quick links
 
-- [Philosophy](/philosophy) — why the Fission flywheel, adapted for Base
-- [How it works](/how-it-works) — launch → claim → desk → buyback
-- [Architecture](/overview/architecture) — frontend, backend workers, onchain registry
-- [PUM tokenomics](/overview/tokenomics) — who holds PUM, tithe, burns
-- [Workers](/engine/workers) — scheduler, fee claimer, desk manager, buyback engines
-- [API reference](/api/reference) — `/api/v1` REST surface
-- [Deployment](/operations/deployment) — env vars and deploy order
+- [Philosophy](/philosophy) — the exit-liquidity problem and the credibility mechanism
+- [How it works](/how-it-works) — launch → charter → fee claim → treasury loop → buyback & burn
+- [Charter](/charter) — the genesis brain, the three artifacts, clamps, and amendments
+- [Treasury engine](/engine/rules) — the deterministic money loop and its rulebook
+- [Agents](/agents/identity) — per-token identity and the two-tier inference model
+- [MCP quickstart](/platform/mcp) — drive the platform from Claude, Cursor, or any MCP client
+- [Tools reference](/platform/tools) — every MCP tool, grouped by skill
+- [API reference](/platform/api) — the `/api/v1` REST surface
+- [Deployment](/operations/deployment) — env vars and run order
 
 ## Mental model
 
 ```mermaid
 flowchart LR
-  Launch["Clanker launch\n(USDC pool)"] --> Fees["LP fees accrue"]
-  Fees --> Claim["Fee claimer\n(protocol wallet)"]
-  Claim --> Split["Reward split\nPUM / DIEM / perp / creator"]
-  Split --> Desk["Per-token Avantis desk"]
-  Split --> PUM["PUM buyback & burn"]
-  Split --> DIEM["DIEM endowment"]
-  Desk --> Profit["Perp profits"]
-  Profit --> Creator["Creator token\nbuyback & burn"]
+  Intent["Creator intent\n(charter chat)"] --> Charter["Charter\nconfig + persona + mandate"]
+  Charter --> Launch["Clanker v4 launch"]
+  Launch --> Fees["LP fees accrue"]
+  Fees --> Engine["Treasury engine\n(deterministic)"]
+  Engine --> Buyback["Token buyback"]
+  Engine --> Desk["Avantis desk\n(risk-clamped)"]
+  Engine --> DIEM["DIEM endowment\n(agent's mind)"]
+  Desk --> Profit["Desk profits"]
+  Profit --> Burn["Buyback & burn"]
+  Buyback --> Burn
 ```
 
 ## Stack at a glance
 
-| Layer | Technology |
-| --- | --- |
-| Chain | Base mainnet |
-| Token launch | Clanker SDK v4, Uniswap v4 USDC pool |
-| Perps | Avantis (USDC collateral, tx-builder API) |
-| Backend | Express + viem workers |
-| Frontend | Vite, vanilla JS |
-| Onchain registry | `ProtocolRegistry.sol` |
-| Persistence | Registry onchain; engine accumulators in memory |
+| Layer            | Technology                                          |
+| ---------------- | --------------------------------------------------- |
+| Chain            | Base mainnet (Base Sepolia for testing)             |
+| Token launch     | Clanker v4 factory, Uniswap v4 liquidity            |
+| Perps desk       | Avantis (USDC collateral, hard 10x platform clamp)  |
+| Engine           | Deterministic TypeScript, append-only SQLite ledger |
+| Wallets          | Per-agent, AES-256-GCM encrypted at rest            |
+| Agent runtime    | OpenAI-compatible LLM loop; engine never depends on it |
+| Client surfaces  | MCP server, REST API, TypeScript SDK                |
 
 ## Risk
 
-Avantis desks use high leverage (up to 75×). Liquidation is real. The protocol is experimental and unaudited. See [Security & risk](/operations/security).
+The desk trades leveraged perps (platform max 10x) with real liquidation risk, gated by fail-closed market signals and a persistent circuit breaker. The system is experimental and unaudited. See [Security & risk](/operations/security).

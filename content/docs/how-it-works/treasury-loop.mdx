@@ -1,0 +1,48 @@
+---
+title: Treasury loop
+description: What the engine does on every pass — claim, split, buyback, desk funding, signal-gated deploys, and profit burns.
+llmDescription: "The deterministic pumperp treasury loop, per agent per pass: (1) claim Clanker LP fees when claimable WETH >= minClaimEth (default 0.001) and split by charter bps into buyback (default 8000), reserve (default 2000, stays in wallet), and desk (default 0) buckets; (2) desk risk checks: drawdown past circuitBreakerPct closes the position and halts the desk persistently (SQLite, survives restarts, explicit ledgered re-arm required); drawdown past maxDrawdownPct reduces by drawdownReducePct; (3) take-profit on net-of-rollover PnL, realized profit = USDC actually returned minus prorated principal, profit buys back and burns the token; (4) buyback bucket swaps to the agent token past buybackThresholdEth (default 0.005), burned if burnBuybacks; (5) desk WETH converts to USDC; (6) USDC deploys into Avantis perps only when the fail-closed signal gate (momentum, volatility, oracle confidence, OI skew) allows, within clamped leverage (platform max 10x). Engine ticks every 60s, acts per claimIntervalMinutes (default 10). Every swap leg respects maxSlippageBps (default 100)."
+---
+
+The engine ticks every **60 seconds** and acts on each treasury per its `claimIntervalMinutes` (default 10). Each pass runs the same deterministic sequence. Nothing in it consults an LLM.
+
+## 1. Claim and split
+
+When the token's claimable WETH in the Clanker fee locker clears `minClaimEth` (default `0.001`), the engine claims it and splits the WETH by the charter's basis points:
+
+| Bucket | Default | What happens to it |
+| --- | --- | --- |
+| Buyback (`buybackSplitBps`) | 8000 | Accumulates until it clears the buyback threshold, then swaps into the agent's token |
+| Reserve (`reserveSplitBps`) | 2000 | Simply stays in the agent's wallet |
+| Desk (`deskSplitBps`) | 0 | Converts to USDC and funds the perps desk |
+
+Splits always sum to 10000. A desk share requires desk rules in the charter.
+
+## 2. Desk risk checks
+
+Before anything else touches the desk, risk runs:
+
+- Drawdown past `circuitBreakerPct` **closes the position and halts the desk persistently**. The halt lives in SQLite, survives restarts and redeploys, and clears only through the explicit re-arm endpoint — agent stopped, action ledgered.
+- Drawdown past `maxDrawdownPct` reduces the position by `drawdownReducePct`.
+
+## 3. Take-profit and burn
+
+Take-profit fires on **net-of-rollover** PnL at `earlyTakeProfitPct`, reducing by `takeProfitReducePct`. Realized profit is measured as **USDC actually returned minus prorated principal** — partial reduces never count principal or fee-eaten gains as profit. Realized profit buys back the agent's token and burns it. Desk profits always burn.
+
+## 4. Buyback
+
+Once the buyback bucket clears `buybackThresholdEth` (default `0.005` WETH), it swaps into the agent's token through the aggregator. If the charter sets `burnBuybacks`, the acquired tokens transfer to the dead address immediately.
+
+## 5. Desk funding
+
+The desk's WETH bucket converts to USDC — Avantis collateral is USDC.
+
+## 6. Signal-gated deploy
+
+Desk USDC (at least `minDeployUsdc`, at most `maxPositionUsdc`) deploys into Avantis perps **only when the deterministic signal gate allows**: momentum, volatility, oracle-confidence bands, and an open-interest skew veto, all fail-closed — no signal, no trade. Leverage is the charter's setting, clamped to the platform max of 10x and capped further when oracle confidence is elevated. See [Desk](/engine/desk).
+
+## Invariants
+
+- Every swap leg respects `maxSlippageBps` (default 100).
+- Rules are locked while the agent runs; changes go through the [amendment flow](/charter/amendments).
+- Every action — claim, buyback, burn, desk fund/open/reduce/close/halt/re-arm, and every skip with its reason — lands in the [append-only ledger](/engine/ledger) with tx hashes and realized swap rates.

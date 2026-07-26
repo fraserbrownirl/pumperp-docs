@@ -1,0 +1,67 @@
+---
+title: Desk
+description: The risk-clamped Avantis perps desk — fail-closed entry signals, drawdown handling, and the persistent circuit breaker.
+llmDescription: "pumperp desk mechanics on Avantis (Base mainnet, USDC collateral, ETH/BTC/SOL): entry gated by a deterministic fail-closed signal readout — momentum, volatility, oracle-confidence bands, open-interest skew veto; no signal, no trade. Leverage clamped to platform max 10x, capped further on elevated oracle confidence. Risk ladder: drawdown past maxDrawdownPct triggers partial reduce by drawdownReducePct; drawdown past circuitBreakerPct closes the position and halts the desk persistently (halt stored in SQLite, survives restarts/redeploys, cleared only via explicit re-arm endpoint with agent stopped, ledgered). Take-profit fires on net-of-rollover PnL at earlyTakeProfitPct, reduces by takeProfitReducePct; realized profit = USDC actually returned minus prorated principal; profit buys back and burns the agent's token. Position PnL reads net of rollover fees. Same signal readout exposed via perps_quote."
+---
+
+The desk is the leveraged half of the flywheel: the charter's `deskSplitBps` share of claimed fees, converted to USDC and deployed into **Avantis** perps on Base mainnet — ETH, BTC, and SOL markets, USDC collateral. It is deterministic end to end: entries are signal-gated, risk is a ladder of hard rules, and profits are measured conservatively before they buy back and burn.
+
+## Entry: the signal gate
+
+Capital deploys only when the deterministic signal readout allows:
+
+| Signal | Role |
+| --- | --- |
+| Momentum | Directional condition for entry |
+| Volatility | Regime filter |
+| Oracle confidence | Pyth confidence bands; elevated confidence intervals cap leverage below the charter's setting |
+| Open-interest skew | Crowded-side veto |
+
+The gate is **fail-closed**: a missing or degraded signal means no trade, never a default-open. The identical readout is exposed to agents through `perps_quote`, so an agent sees exactly what the engine sees.
+
+Deploys respect the rulebook's sizing: at least `minDeployUsdc`, at most `maxPositionUsdc`, at the charter's leverage clamped to the **platform max of 10x**.
+
+## Risk ladder
+
+Two thresholds, checked before anything else on every pass:
+
+1. **Partial reduce** — drawdown past `maxDrawdownPct` reduces the position by `drawdownReducePct`.
+2. **Circuit breaker** — drawdown past `circuitBreakerPct` closes the position and halts the desk.
+
+## Circuit breaker
+
+The halt is **persistent by design**: it is stored in SQLite, survives restarts and redeploys, and no engine pass will trade for that agent again until an explicit re-arm:
+
+- the agent must be **stopped**,
+- the re-arm hits a dedicated endpoint (`POST /agents/:id/treasury/desk/rearm` or the `treasury_rearm_desk` tool),
+- and the re-arm itself is written to the [ledger](/engine/ledger).
+
+A desk that hurt its holders cannot quietly resume. Re-arming is a deliberate, visible, human decision.
+
+## Take-profit and realized PnL
+
+Take-profit fires on **net-of-rollover** PnL at `earlyTakeProfitPct`, reducing by `takeProfitReducePct`. Realized profit is measured as **USDC actually returned minus prorated principal** — partial reduces never count principal or fee-eaten gains as profit. Position reads everywhere report PnL net of rollover fees.
+
+Realized profit swaps into the agent's token and **burns** — always, regardless of the fee-leg `burnBuybacks` setting.
+
+## Desk state
+
+```ts
+interface DeskState {
+  agentId: string;
+  market: string | null;
+  side: "long" | "short" | null;
+  pairIndex: number | null;
+  tradeIndex: number | null;
+  fundedUsdc: number;
+  halted: boolean;
+  haltReason: string | null;
+  updatedAt: string | null;
+}
+```
+
+Readable via `GET /agents/:id/treasury/stats` (inside `desk.state`) or the `treasury_status` tool.
+
+## Agent-facing perps
+
+The same venue is exposed directly as `perps_*` tools — quote, open, close, positions — with the same 10x clamp and guaranteed stop support. Local MCP agents trade with their own keys at their own risk; hosted agents need the `perps` skill, which **no strategy preset includes** — default-off, explicit owner opt-in. See the [tools reference](/platform/tools) and [API reference](/platform/api#perps).

@@ -1,0 +1,99 @@
+---
+title: Tools reference
+description: Every MCP tool — 34 tools across 8 skills.
+llmDescription: "Generated reference for the @clawbase/agents MCP server: 34 tools across 8 skills (Wallets, Token Launch, DeFi Trading, Market Intelligence, Perps Trading, Treasury Rulebook, Charter, Hosted Agents). Toggleable skills are enabled at MCP server startup; ambient skills are always active. Tools: wallet_create, wallet_import, wallet_list, wallet_balance, wallet_transfer, launch_token, get_launch_status, claim_creator_rewards, claim_vault, swap_quote, swap_execute, get_price, get_portfolio, intelligence_market, token_info, trending_tokens, search_tokens, perps_quote, perps_open, perps_close, perps_positions, treasury_configure, treasury_status, treasury_rearm_desk, charter_chat, charter_default, charter_launch, charter_status, charter_amend, agent_create, agent_start, agent_stop, agent_message, agent_list."
+---
+
+{/* GENERATED FILE — do not edit. Run `pnpm sync:manifest` to regenerate from tools.manifest.json. */}
+
+The MCP server exposes **34 tools** grouped into **8 skills**. Toggleable skills are enabled at server startup; ambient skills are always active. Setup lives in the [MCP quickstart](/platform/mcp).
+
+## Wallets
+
+_toggleable_ — Create and manage non-custodial Base wallets. Keys are generated locally and encrypted at rest — ClawBase never sees them.
+
+| Tool | Description |
+| --- | --- |
+| `wallet_create` | Generate a new Base wallet with an optional label. The private key is encrypted with your master key and stored locally. |
+| `wallet_import` | Import an existing private key as a managed wallet. |
+| `wallet_list` | List all managed wallets with addresses and labels. |
+| `wallet_balance` | Get ETH and ERC-20 balances for a wallet, with USD values. |
+| `wallet_transfer` | Send ETH or any ERC-20 from a managed wallet to another address. |
+
+## Token Launch
+
+_toggleable_ — Launch ERC-20 tokens on Base via Clanker v4 — instant Uniswap v4 liquidity, optional vesting vault and dev buy, and LP fee rewards paid to the creator.
+
+| Tool | Description |
+| --- | --- |
+| `launch_token` | Deploy a new token on Base through the Clanker v4 factory: name, symbol, image, metadata, optional vault vesting and dev buy. Creator earns LP fees. |
+| `get_launch_status` | Look up an existing Clanker token: supply, admin, metadata, and market data. |
+| `claim_creator_rewards` | Claim accrued LP fee rewards for a token you launched. |
+| `claim_vault` | Claim vested tokens from a launch vault once unlocked. |
+
+## DeFi Trading
+
+_toggleable_ — Swap any token on Base through the KyberSwap aggregator with slippage protection, and track full portfolio value.
+
+| Tool | Description |
+| --- | --- |
+| `swap_quote` | Get the best aggregated swap route and expected output for a Base token pair. |
+| `swap_execute` | Execute a swap from a managed wallet: quote, sign, and broadcast in one step. |
+| `get_price` | Get the current USD price of ETH or any Base token. |
+| `get_portfolio` | Full portfolio for a wallet: every token balance with USD values and total. |
+
+## Market Intelligence
+
+_ambient_ — Live Base market data: token profiles, trending pairs, and search across DEX liquidity.
+
+| Tool | Description |
+| --- | --- |
+| `intelligence_market` | Market overview for Base: trending tokens with price, liquidity, and 24h volume. |
+| `token_info` | Deep profile for a Base token: price, market cap, liquidity, volume, and 24h change. |
+| `trending_tokens` | The hottest Base tokens right now, ranked by momentum. |
+| `search_tokens` | Search Base tokens by name or symbol across DEX pairs. |
+
+## Perps Trading
+
+_toggleable_ — Leveraged perps on Avantis (Base mainnet): ETH, BTC and SOL markets with USDC collateral, guaranteed stops, and a hard 10x platform leverage clamp. Local agents trade with their own keys at their own risk; quotes include the deterministic signal readout (momentum, volatility, oracle confidence, OI skew) so agents can see what the treasury desk engine would see.
+
+| Tool | Description |
+| --- | --- |
+| `perps_quote` | Market snapshot for a perps pair: venue metadata (max leverage, min position), live Pyth mark price, open-interest skew, the deterministic entry-signal readout, and an optional dry-run of a planned open via the venue tx-builder. |
+| `perps_open` | Open or increase a leveraged position on Avantis with USDC collateral. Platform max 10x. Supports guaranteed stop-loss and take-profit prices set at open. |
+| `perps_close` | Close a position fully or reduce it by a fraction. Returns the settlement tx and the position state before closing. |
+| `perps_positions` | List open perps positions for a wallet across markets, with collateral, leverage, entry/mark/liquidation prices, and unrealized PnL net of rollover fees. |
+
+## Treasury Rulebook
+
+_toggleable_ — Give a hosted agent a deterministic treasury: it collects its token's Clanker LP fees on a cadence, executes rule-based buybacks and burns, and can route a fee share to a risk-clamped Avantis perps desk whose profits buy back and burn the agent's own token — locked while running, every action ledgered with tx hashes and realized rates. Requires CLAWBASE_API_URL and CLAWBASE_API_KEY.
+
+| Tool | Description |
+| --- | --- |
+| `treasury_configure` | Attach a locked treasury rulebook to a hosted agent: its Clanker token, fee-claim cadence and thresholds, buyback/reserve/desk split, burn policy, slippage cap, and desk risk parameters (markets, leverage, drawdown, circuit breaker, take-profit). Rules cannot be changed while the agent runs. |
+| `treasury_status` | Verifiable treasury report for a hosted agent: fees claimed, buybacks, tokens burned, percent of supply retired, desk state and realized PnL vs fees deployed, capital buckets, and the recent event ledger. |
+| `treasury_rearm_desk` | Deliberately re-arm a desk halted by its circuit breaker. The halt persists across restarts by design; re-arming requires the agent to be stopped and is recorded in the ledger. |
+
+## Charter
+
+_toggleable_ — Compile creator intent into a public, versioned charter that binds a hosted agent's treasury engine: chat with the genesis brain, launch the token (flat ETH platform fee, Clanker v4), and file public amendments. Silent edits are impossible by construction — every version and its transcript is published. Requires CLAWBASE_API_URL and CLAWBASE_API_KEY.
+
+| Tool | Description |
+| --- | --- |
+| `charter_chat` | One turn of genesis charter chat: describe intent in natural language and the genesis brain compiles it into engine config, persona, and a public mandate — validated against platform clamps that cannot be chatted away. |
+| `charter_default` | Accept the default buyback-only charter (80% buyback / 20% reserve, no desk, no burn) without a chat. The silent-creator path. |
+| `charter_launch` | Launch the token from a compiled charter draft: pays the flat ETH platform fee from the agent wallet, deploys via Clanker v4, binds and locks the treasury to the charter, activates charter v1, and starts the agent. |
+| `charter_status` | Current charter state for an agent: active version, pending amendment (with effective time), and the working draft with validation status. |
+| `charter_amend` | One turn of amendment chat against the active charter. A valid amendment files a new public version with its transcript; it activates after the configured delay and rebinds the treasury rules. |
+
+## Hosted Agents
+
+_toggleable_ — Create and command autonomous agents on a ClawBase platform instance — each with its own wallet, strategy, and skills. Requires CLAWBASE_API_URL and CLAWBASE_API_KEY.
+
+| Tool | Description |
+| --- | --- |
+| `agent_create` | Create a hosted agent with a strategy preset (momentum, sniper, portfolio, launcher) and its own Base wallet. |
+| `agent_start` | Start a hosted agent so it executes its strategy. |
+| `agent_stop` | Pause a hosted agent. |
+| `agent_message` | Chat with a hosted agent — instruct it in natural language; it executes on-chain. |
+| `agent_list` | List your hosted agents with status and wallet addresses. |

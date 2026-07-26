@@ -8,7 +8,7 @@ export const metadata: Metadata = {
     template: "%s | pumperp Docs",
   },
   description:
-    "Technical documentation for pumperp — perpetual-backed Clanker tokens on Base with the Fission fee flywheel.",
+    "Technical documentation for pumperp — the launch engine for charter-bound agent tokens on Base.",
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_DOCS_BASE_URL ?? "http://localhost:3000",
   ),

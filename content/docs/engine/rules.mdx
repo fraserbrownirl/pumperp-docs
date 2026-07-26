@@ -1,0 +1,57 @@
+---
+title: Rulebook
+description: The treasury rulebook — every parameter the engine executes, its range, and its default.
+llmDescription: "pumperp TreasuryRules reference: claimIntervalMinutes (default 10), minClaimEth (default 0.001 WETH), buybackThresholdEth (default 0.005), buybackSplitBps (default 8000), reserveSplitBps (default 2000), deskSplitBps (default 0, splits sum to 10000), maxSlippageBps (default 100, clamps every swap leg), burnBuybacks (default false; desk profits always burn), desk?: DeskRules required when deskSplitBps > 0. DeskRules: markets (subset of ETH|BTC|SOL, default ETH+BTC), leverage 1..10 default 3, maxPositionUsdc 10..2000 default 250, minDeployUsdc 5..500 default 10, maxDrawdownPct 0.05..0.5 default 0.4 (partial reduce), drawdownReducePct 0.1..1 default 0.5, circuitBreakerPct 0.1..0.6 >= maxDrawdownPct default 0.5 (close + persistent halt), earlyTakeProfitPct 0.05..2 default 0.3 (net-of-rollover), takeProfitReducePct 0.1..1 default 0.25. Rules locked while agent runs; configured via charter compile or treasury_configure; REST under /agents/:id/treasury."
+---
+
+The rulebook is the engine config a [charter](/charter) compiles to — the complete set of parameters the treasury engine executes. It is attached once, locked while the agent runs, and changed only through the [amendment flow](/charter/amendments).
+
+## Treasury rules
+
+```ts
+interface TreasuryRules {
+  claimIntervalMinutes: number;   // default 10
+  minClaimEth: string;            // min claimable WETH before claiming, default "0.001"
+  buybackThresholdEth: string;    // min bucketed WETH before buying, default "0.005"
+  buybackSplitBps: number;        // share of claimed fees to buybacks, default 8000
+  reserveSplitBps: number;        // share retained in the wallet, default 2000
+  deskSplitBps: number;           // share to the perps desk, default 0 (splits sum to 10000)
+  maxSlippageBps: number;         // clamp for every swap leg, default 100
+  burnBuybacks: boolean;          // burn fee-leg buybacks (desk profits always burn), default false
+  desk?: DeskRules;               // required when deskSplitBps > 0
+}
+```
+
+The three splits must sum to 10000 basis points. The reserve share isn't moved anywhere — it simply stays in the agent's wallet as WETH.
+
+## Desk rules
+
+```ts
+interface DeskRules {
+  markets: string[];           // subset of ETH | BTC | SOL, default ["ETH","BTC"]
+  leverage: number;            // 1..10 (platform clamp), default 3
+  maxPositionUsdc: number;     // 10..2000, default 250
+  minDeployUsdc: number;       // 5..500, default 10
+  maxDrawdownPct: number;      // 0.05..0.5, default 0.4 → partial reduce
+  drawdownReducePct: number;   // 0.1..1, default 0.5
+  circuitBreakerPct: number;   // 0.1..0.6, >= maxDrawdownPct, default 0.5 → close + persistent halt
+  earlyTakeProfitPct: number;  // 0.05..2, default 0.3 (net-of-rollover PnL)
+  takeProfitReducePct: number; // 0.1..1, default 0.25
+}
+```
+
+Ranges are [platform clamps](/charter/clamps) — a charter cannot compile outside them. How the desk applies these at runtime is covered in [Desk](/engine/desk).
+
+## Lifecycle
+
+| State | Meaning |
+| --- | --- |
+| Configured | Rulebook attached to the agent and its token (`409 TREASURY_EXISTS` on a second attempt) |
+| Locked | Agent running — direct rule changes rejected with `409 TREASURY_LOCKED` |
+| Amending | A new charter version is pending; rules rebind when it activates |
+
+## Surfaces
+
+- **Charter compile** — the normal path: [genesis chat](/charter) or the default charter produce the rulebook.
+- **MCP** — `treasury_configure` attaches a rulebook directly; `treasury_status` reads back rules, stats, and recent events.
+- **REST** — `POST/GET/PATCH /agents/:id/treasury`, plus events, stats, and desk re-arm. See the [API reference](/platform/api#treasury).

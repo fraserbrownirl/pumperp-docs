@@ -1,0 +1,38 @@
+---
+title: Clamps
+description: Platform-enforced limits that no charter chat can exceed — the immutable floors under every compiled config.
+llmDescription: "pumperp platform clamps applied to every compiled charter config: fee splits must sum to 10000 bps; desk share requires desk rules; leverage 1..10 (hard platform max 10x, further capped on elevated oracle confidence); maxPositionUsdc 10..2000; minDeployUsdc 5..500; maxDrawdownPct 0.05..0.5; drawdownReducePct 0.1..1; circuitBreakerPct 0.1..0.6 and >= maxDrawdownPct; earlyTakeProfitPct 0.05..2; takeProfitReducePct 0.1..1; maxSlippageBps clamp on every swap leg. Immutable floors: fee flow can never be redirected to the creator's wallet beyond the on-chain Clanker split; leverage and allocation clamps cannot be amended away; the deterministic engine and its clamps are not trainable or chattable surface."
+---
+
+Compilation is generative; clamps are not. Every charter draft — genesis or amendment — is validated against platform-enforced limits before it can bind a treasury. Asking nicely, asking repeatedly, or asking cleverly produces the same result: a config inside the clamps, or a rejected draft.
+
+## Numeric clamps
+
+Engine parameters and their allowed ranges (defaults apply when the charter doesn't specify):
+
+| Parameter | Range | Default |
+| --- | --- | --- |
+| `buybackSplitBps` + `reserveSplitBps` + `deskSplitBps` | must sum to 10000 | 8000 / 2000 / 0 |
+| `leverage` | 1–10 | 3 |
+| `maxPositionUsdc` | 10–2000 | 250 |
+| `minDeployUsdc` | 5–500 | 10 |
+| `maxDrawdownPct` | 0.05–0.5 | 0.4 |
+| `drawdownReducePct` | 0.1–1 | 0.5 |
+| `circuitBreakerPct` | 0.1–0.6, must be ≥ `maxDrawdownPct` | 0.5 |
+| `earlyTakeProfitPct` | 0.05–2 | 0.3 |
+| `takeProfitReducePct` | 0.1–1 | 0.25 |
+| `markets` | subset of ETH, BTC, SOL | ETH, BTC |
+
+Leverage carries a second, dynamic cap: on elevated oracle confidence the engine caps leverage below the charter's own setting. The platform maximum of **10x** holds at every surface — core, API, MCP.
+
+## Immutable floors
+
+Some things hold regardless of what any chat says, in any version, forever:
+
+- **Fee flow can never be redirected to the creator's wallet** beyond what the on-chain Clanker split already grants. There is no charter wording that turns the treasury into a creator payout pipe.
+- **Leverage and allocation clamps cannot be chatted away** — not at genesis, not by amendment.
+- **The engine is not a trainable surface.** [Self-learning](/agents/inference#self-learning) produces personas and amendment proposals; it never produces new code paths, and proposals still pass through these clamps.
+
+## Why clamps are the product
+
+The mandate is only credible if the engine can't do what the mandate says it won't. Clamps are what let a buyer trust the prospectus without trusting the creator — the promise is enforced below the layer where promises are made.
