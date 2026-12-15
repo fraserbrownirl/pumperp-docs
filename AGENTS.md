@@ -58,3 +58,5 @@ Next.js + Fumadocs. Content in `content/docs/`. LLM features: action bar, sectio
 When editing: verify against clawbase sources above, valid frontmatter, `pnpm check:frontmatter`, `pnpm build`.
 
 Env: `NEXT_PUBLIC_DOCS_BASE_URL=https://docs.pumperp.com`
+
+Go-to-market notes (not engineering) live in ATLAS.md, GTM.md and LOG.md; coding agents can ignore them.
